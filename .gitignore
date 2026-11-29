@@ -1,8 +1,9 @@
 node_modules/
 dist/
 build/
-# datalaag-export bevat echte financiele data (transacties, saldo's) — nooit committen
+# datalaag-export bevat echte financiele data (transacties, saldo's, posities, bedrijfsdocumenten) — nooit committen
 public/data/
+public/documenten/
 .cache/
 .env*
 .vite/
