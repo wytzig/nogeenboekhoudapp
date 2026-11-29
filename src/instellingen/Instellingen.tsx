@@ -71,19 +71,19 @@ function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange
 export function InstellingenPage({ ins, year, onExport }: { ins: InstellingenState; year: number; onExport: () => void }) {
   const panel = 'opus-panel rounded-2xl border border-[#e5e8e1] bg-white'
   return (
-    <>
-      <section className={`${panel} max-w-4xl p-6`} aria-label="Uiterlijk">
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <section className={`${panel} p-6 lg:col-span-2`} aria-label="Uiterlijk">
         <h2 className="font-serif text-2xl">Uiterlijk</h2>
-        <p className="mb-6 mt-3 text-sm leading-relaxed text-[#748069]">
+        <p className="mb-6 mt-3 max-w-3xl text-sm leading-relaxed text-[#748069]">
           Kies een kleurschema voor de hele app — de pagina verandert direct mee. Je keuze wordt lokaal in je browser opgeslagen.
           Snel wisselen kan met de <kbd>t</kbd>-toets.
         </p>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {KLEURSCHEMAS.map(s => <SchemeCard key={s.id} s={s} selected={ins.schema.id === s.id} onSelect={() => ins.setSchema(s.id)} />)}
         </div>
       </section>
 
-      <section className={`${panel} mt-6 max-w-4xl p-6`} aria-label="Beweging">
+      <section className={`${panel} p-6`} aria-label="Beweging">
         <h2 className="font-serif text-2xl">Beweging</h2>
         <p className="mb-4 mt-3 text-sm leading-relaxed text-[#748069]">
           Zachte overgangen bij het wisselen van kleurschema en bij hover-states. Staat je besturingssysteem op “minder beweging” (prefers-reduced-motion), dan zijn animaties sowieso uit.
@@ -91,7 +91,7 @@ export function InstellingenPage({ ins, year, onExport }: { ins: InstellingenSta
         <Toggle checked={ins.overgangen} onChange={ins.setOvergangen} label="Zachte kleurovergangen" hint="Uit = direct wisselen, zonder animatie." />
       </section>
 
-      <section className={`${panel} mt-6 max-w-3xl p-6`}>
+      <section className={`${panel} p-6`} aria-label="Jouw spelregels">
         <h2 className="font-serif text-2xl">Jouw spelregels</h2>
         <p className="mb-6 mt-3 text-sm text-[#748069]">Uit je manifest — worden automatisch gecheckt zodra potjes geladen zijn.</p>
         {['Growth engine maximaal 5% van totaal vermogen', 'Herbalanceren per kwartaal', 'Winsten afromen naar de defensieve basis', 'Ethische screening bij nieuwe posities'].map(t => (
@@ -106,6 +106,6 @@ export function InstellingenPage({ ins, year, onExport }: { ins: InstellingenSta
         </div>
         <p className="mt-5 text-[12px] text-[#75816c]">Instellingen (kleurenchema en beweging) worden wél lokaal bewaard — in <code>localStorage</code> van deze browser.</p>
       </section>
-    </>
+    </div>
   )
 }

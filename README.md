@@ -1,4 +1,4 @@
-# magnus opus — lokale development setup
+# wytzig's boekhouding — lokale development setup
 
 React 19 + Vite 8 + Tailwind CSS 4 (Figma Make export), gekoppeld aan de lokale datalaag van `Boekhouding/`.
 
@@ -73,4 +73,4 @@ results" met een in-app PDF-viewer en downloadknop (`public/documenten/` wordt m
 
 ## 5. Nog n.t.b. (volgende stappen)
 
-Potjes/vermogenswaardes en pensioenwaarden — die koppelen we later aan de ASN/ABN/ABP jaaroverzichten (zie `functioneel-design-boekhoud-magnus-opus.md`).
+Potjes/vermogenswaardes en pensioenwaarden — die koppelen we later aan de ASN/ABN/ABP jaaroverzichten (zie `functioneel-design-boekhoudapp.md`).

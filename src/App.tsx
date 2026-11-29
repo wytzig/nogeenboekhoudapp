@@ -121,7 +121,9 @@ function maandLabel(m: { jaar: number; maand_nr: number }, i: number, n: number)
   return m.maand_nr === 1 || i === 0 || i === n - 1 ? `${kort} ’${String(m.jaar).slice(2)}` : kort
 }
 const labelStap = (n: number) => Math.max(1, Math.ceil(n / 16))
-const niceTop = (vmax: number) => { const raw = vmax / 4; const s = [500, 1000, 2000, 2500, 5000, 10000, 20000, 50000].find(x => x >= raw) || 100000; return s * 4 }
+// y-as schaalt mee met de data: top = 115% van de maximale maandwaarde, afgerond naar een "mooi" getal
+// (max €150 → as tot €200; max €1.200 → as tot €1.500; max €16.108 → as tot €20.000).
+const niceTop = (vmax: number) => { const raw = Math.max(vmax, 1) * 1.15; const base = Math.pow(10, Math.floor(Math.log10(raw))); const s = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(x => x * base >= raw) ?? 10; return s * base }
 const kEur = (v: number) => v >= 1000 ? `€ ${(v / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })}k` : `€ ${Math.round(v)}`
 
 function spark(vals: number[]) {
@@ -138,13 +140,10 @@ function App() {
   const [page, setPage] = useState('Dashboard')
   const [range, setRange] = useState('1J')
   const [search, setSearch] = useState('')
-  const [modal, setModal] = useState(false)
   const [notice, setNotice] = useState('')
   const [transactions, setTransactions] = useState<Transactie[]>([])
   const [maandtotalen, setMaandtotalen] = useState<MaandTotaal[]>([])
   const [documenten, setDocumenten] = useState<DocumentItem[]>([])
-  const [amount, setAmount] = useState('')
-  const [description, setDescription] = useState('')
   const [mobile, setMobile] = useState(false)
   const [selectedPot, setSelectedPot] = useState<string | null>(null)
   const [checked, setChecked] = useState([true, true, false, false])
@@ -167,7 +166,7 @@ function App() {
   function navigate(p: string) { setPage(p); setSearch(''); setMobile(false); setSelectedPot(null); setExpanded(null) }
   function exportData() {
     const blob = new Blob([JSON.stringify({ transacties: transactions, maandtotalen, documenten }, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'magnus-opus-data.json'; a.click(); URL.revokeObjectURL(url)
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'wytzig-boekhouding-data.json'; a.click(); URL.revokeObjectURL(url)
   }
   // grafiek: echt bank saldo per maand (uit maandtotalen.json)
   const L = 52, R = 635, T = 18, B = 184
@@ -196,7 +195,7 @@ function App() {
   return <div data-theme={ins.dark ? 'dark' : 'light'} data-scheme={ins.schema.id} className={`opus-app min-h-screen bg-[#f6f7f3] text-[#23352e] lg:pl-[240px] ${ins.overgangen ? '' : 'zonder-overgangen'}`}>
     {mobile && <button className="fixed inset-0 z-30 bg-black/30 lg:hidden" aria-label="Menu sluiten" onClick={() => setMobile(false)} />}
     <aside className={`fixed inset-y-0 left-0 z-40 flex w-[240px] flex-col border-r border-[#e3e7de] bg-[#fbfcf8] px-5 py-8 ${mobile ? '' : 'hidden lg:flex'}`}>
-      <a href="#" onClick={e => { e.preventDefault(); navigate('Dashboard') }} className="mb-10 flex items-center gap-3 px-2"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2f4d40] font-serif text-2xl text-white">m<span className="text-[#d5c496]">.</span></span><span><strong className="font-serif text-xl font-medium tracking-tight">magnus opus</strong><span className="mt-0.5 block text-[10px] font-semibold tracking-[2.7px] text-[#657366]">FINANCIEEL OVERZICHT</span></span></a>
+      <a href="#" onClick={e => { e.preventDefault(); navigate('Dashboard') }} className="mb-10 flex items-center gap-3 px-2"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2f4d40] font-serif text-2xl text-white">w<span className="text-[#d5c496]">.</span></span><span className="min-w-0"><strong className="block font-serif text-lg font-medium leading-tight tracking-tight">wytzig's boekhouding</strong><span className="mt-0.5 block text-[10px] font-semibold tracking-[2.7px] text-[#657366]">FINANCIEEL OVERZICHT</span></span></a>
       <p className="mb-3 px-3 text-[12px] font-semibold tracking-widest text-[#748071]">WERKRUIMTE</p>
       <nav className="space-y-1">{nav.map((n, i) => <button key={n} onClick={() => navigate(n)} aria-current={page === n ? 'page' : undefined} className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] ${page === n ? 'bg-[#e8eee3] font-semibold text-[#2d503b]' : 'text-[#667064] hover:bg-[#f0f2ec]'}`}><Icon name={navIcons[i]} />{n}{n === 'Documenten' && <span className="ml-auto rounded bg-[#ebeee6] px-1.5 text-[12px]">{documenten.length}</span>}</button>)}</nav>
       <div className="mt-auto pt-12"><div className="rounded-xl border border-[#e2e7d9] bg-[#f0f4e9] p-4"><div className="mb-2 flex items-center gap-2 text-sm font-semibold"><span className="h-2 w-2 rounded-full bg-[#658252]" />Jouw data, jouw regie</div><p className="text-[14px] leading-relaxed text-[#65715e]">Local-first. Transacties en documenten komen uit de lokale datalaag (public/data).</p></div>
@@ -206,7 +205,7 @@ function App() {
     </aside>
     <header className="flex h-[82px] items-center justify-between gap-4 border-b border-[#e5e8e0] bg-[#fcfdf9] px-5 md:px-10"><div className="flex items-center gap-3"><button onClick={() => setMobile(true)} aria-label="Menu openen" className="h-11 w-11 lg:hidden">☰</button><span className="text-sm text-[#768071]">Werkruimte <span className="mx-3 text-[#a4ab9f]">/</span><span className="font-medium text-[#354737]">{page}</span></span></div><div className="flex items-center gap-4"><span className="hidden items-center gap-2 rounded-full border border-[#e1e6da] px-3 py-1.5 text-[12px] text-[#59704d] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#7d9566]" />Lokaal · data uit datalaag</span><button onClick={() => setNotice('Je bent helemaal bij. Er zijn geen nieuwe meldingen.')} aria-label="Meldingen" className="flex h-11 w-11 items-center justify-center text-[#687461]"><Icon name="bell" /></button></div></header>
     <main className="mx-auto max-w-[1510px] px-5 py-8 md:px-10">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-5"><div><div className="mb-2 flex items-center gap-2 text-sm text-[#74806e]"><span className="h-1 w-1 rounded-full bg-[#788d65]" />{now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div><h1 className="font-serif text-[36px] leading-tight tracking-[-1px]">{page === 'Dashboard' ? 'Alles in balans.' : page}</h1><p className="mt-2 text-sm text-[#707b6c]">{page === 'Dashboard' ? 'Transacties en saldi zijn echt; potjes en posities volgen nog.' : 'Overzicht, inzicht en controle over jouw financiële toekomst.'}</p></div><div className="flex gap-3"><button onClick={() => { setModal(true); setDescription(''); setAmount('') }} className="flex min-h-11 items-center gap-2 rounded-lg bg-[#304e3e] px-4 text-sm font-medium text-white hover:bg-[#213c2d]"><Icon name="plus" size={17} />Transactie toevoegen</button></div></div>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-5"><div><div className="mb-2 flex items-center gap-2 text-sm text-[#74806e]"><span className="h-1 w-1 rounded-full bg-[#788d65]" />{now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div><h1 className="font-serif text-[36px] leading-tight tracking-[-1px]">{page === 'Dashboard' ? 'Alles in balans.' : page}</h1><p className="mt-2 text-sm text-[#707b6c]">{page === 'Dashboard' ? 'Transacties en saldi zijn echt; potjes en posities volgen nog.' : 'Overzicht, inzicht en controle over jouw financiële toekomst.'}</p></div></div>
       {notice && <div role="status" className="mb-5 flex items-center justify-between gap-4 rounded-lg border border-[#cedcc3] bg-[#edf3e6] px-4 text-sm">{notice}<button aria-label="Melding sluiten" onClick={() => setNotice('')} className="flex h-11 w-11 shrink-0 items-center justify-center"><Icon name="close" size={17} /></button></div>}
       {page === 'Dashboard' ? <>
         <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{kpis.map(k => <section key={k.key} role={k.expand ? 'button' : undefined} tabIndex={k.expand ? 0 : undefined} aria-expanded={k.expand ? expanded === k.key : undefined} title={k.expand ? 'Klik om de grote weergave te openen' : undefined} onClick={k.expand ? () => toggleExpand(k.key as 'inkomen' | 'uitgaven') : undefined} onKeyDown={k.expand ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExpand(k.key as 'inkomen' | 'uitgaven') } } : undefined} className={`${panel} p-5 ${k.expand ? 'cursor-pointer transition hover:border-[#9fb489] hover:shadow-sm' : ''}`}>
@@ -242,9 +241,8 @@ function App() {
       page === 'Documenten' ? <section className={`${panel} p-6`}><Search value={search} setValue={setSearch} placeholder="Zoek in bronbestanden…" />{documenten.length === 0 && <p className="py-8 text-sm text-[#6d7961]">Nog geen bronbestanden gevonden — run <code>tools/exporteer_data_naar_app.py</code>.</p>}{documenten.filter(d => `${d.name} ${d.source} ${d.type}`.toLowerCase().includes(search.toLowerCase())).map(d => <div key={d.path} className="flex flex-wrap items-center gap-4 border-b border-[#edf0e7] py-5"><span className="rounded-lg bg-[#eff2e9] p-3"><Icon name="file" /></span><div className="flex-1"><h3 className="text-sm font-medium">{d.name}</h3><p className="mt-1 text-sm text-[#77836c]">{d.path} · {(d.size / 1024).toFixed(0)} kB</p></div><span className="text-[12px] text-[#75816c]">01-bronnen</span></div>)}</section> :
       page === 'Instellingen' ? <InstellingenPage ins={ins} year={year} onExport={exportData} /> :
       <section className={`${panel} max-w-3xl p-6`}><h2 className="font-serif text-2xl">Jouw spelregels</h2><p className="mb-6 mt-3 text-sm text-[#748069]">Uit je manifest — worden automatisch gecheckt zodra potjes geladen zijn.</p>{['Growth engine maximaal 5% van totaal vermogen', 'Herbalanceren per kwartaal', 'Winsten afromen naar de defensieve basis', 'Ethische screening bij nieuwe posities'].map(t => <div key={t} className="flex min-h-16 items-center gap-3 border-t border-[#e6eade] text-sm"><span className="text-[#64844d]"><Icon name="check" size={18} /></span>{t}</div>)}<div className="mt-6 rounded-xl bg-[#f0f3e9] p-5"><h3 className="font-medium">Over deze app</h3><p className="mt-2 text-sm leading-relaxed text-[#6c795f]">Transacties, maandtotalen en documenten zijn echt (uit de lokale datalaag in <code>public/data/</code>). Potjes, beleggingen en pensioenwaarden zijn n.t.b. — zie het functioneel design. Wijzigingen in de sessie worden niet opgeslagen.</p><button onClick={exportData} className="mt-4 flex min-h-11 items-center gap-2 rounded-lg border border-[#cbd5bf] bg-white px-4 text-sm"><Icon name="download" size={17} />Exporteer data als JSON</button></div></section>}
-      <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#e3e8da] pt-5 text-[12px] text-[#7b8572]"><span>magnus opus <span className="mx-2">·</span> Bewust beheren. Vrijer leven.</span><span>Local-first · transacties/documenten echt · potjes & beleggingen n.t.b.</span></footer>
+      <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#e3e8da] pt-5 text-[12px] text-[#7b8572]"><span>wytzig's boekhouding <span className="mx-2">·</span> Bewust beheren. Vrijer leven.</span><span>Local-first · transacties/documenten echt · potjes & beleggingen n.t.b.</span></footer>
     </main>
-    {modal && <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#17251b]/40 p-5" onClick={() => setModal(false)}><section role="dialog" aria-modal="true" aria-labelledby="modal-title" onKeyDown={e => { if (e.key === 'Escape') setModal(false); if (e.key === 'Tab') { const nodes = e.currentTarget.querySelectorAll<HTMLElement>('button, input'); const first = nodes[0]; const last = nodes[nodes.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() } } }} className="w-full max-w-md rounded-2xl bg-[#fbfcf8] p-7 shadow-xl" onClick={e => e.stopPropagation()}><div className="flex items-center justify-between"><h2 id="modal-title" className="font-serif text-2xl">Transactie toevoegen</h2><button autoFocus aria-label="Sluiten" className="flex h-11 w-11 items-center justify-center" onClick={() => setModal(false)}><Icon name="close" /></button></div><p className="mb-6 text-sm text-[#707c65]">Alleen in deze sessie; wordt niet opgeslagen in de datalaag.</p><form onSubmit={e => { e.preventDefault(); setTransactions([{ name: description, category: Number(amount) > 0 ? 'Inkomen' : 'Overige uitgaven', account: 'ASN Bank', date: 'Vandaag', value: Number(amount), icon: 'wallet' }, ...transactions]); setModal(false); setNotice('Transactie toegevoegd in deze sessie.') }}><label className="block text-sm">Omschrijving<input required value={description} onChange={e => setDescription(e.target.value)} className="mb-5 mt-2 min-h-11 w-full rounded-lg border border-[#d5ddcd] bg-white px-3" placeholder="Bijv. boodschappen" /></label><label className="block text-sm">Bedrag in euro<input required type="number" step=".01" value={amount} onChange={e => setAmount(e.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-[#d5ddcd] bg-white px-3" placeholder="-50,00" /></label><p className="mt-2 text-[12px] text-[#748069]">Negatief voor uitgaven, positief voor inkomsten.</p><button className="mt-6 min-h-11 w-full rounded-lg bg-[#304e3e] text-sm font-medium text-white">Toevoegen</button></form></section></div>}
   </div>
 }
 
@@ -351,11 +349,14 @@ function InkomenView({ maanden, cbs, onClose }: { maanden: MaandTotaal[]; cbs: R
 function UitgavenView({ maanden, onClose }: { maanden: MaandTotaal[]; onClose: () => void }) {
   const [range, setRange] = useState('1J')
   const [hover, setHover] = useState<number | null>(null)
+  const [categorie, setCategorie] = useState<string | null>(null)
   const shown = maanden.slice(-RANGES[range])
   const laatste = maanden[maanden.length - 1]
+  // waarden per maand: het maandtotaal, of alleen de geselecteerde categorie als er gefilterd is
+  const waarden = shown.map(m => categorie ? (m.uitgaven_per_categorie?.[categorie] ?? 0) : m.uitgaven)
   const W = 1200, H = 340, L = 74, T = 40, B = 50, R = W - 30
   const n = Math.max(shown.length, 1)
-  const vmax = Math.max(...shown.map(m => m.uitgaven), 1)
+  const vmax = Math.max(...waarden, 1)
   const yTop = niceTop(vmax)
   const step = (R - L) / n
   const cx = (i: number) => L + step * (i + 0.5)
@@ -364,7 +365,7 @@ function UitgavenView({ maanden, onClose }: { maanden: MaandTotaal[]; onClose: (
   const stap = labelStap(n)
   const toonLabel = (i: number) => i % stap === 0 || i === n - 1
   const toonWaarde = step >= 80
-  const trend = shown.map((_, i) => { const w = shown.slice(Math.max(0, i - 2), i + 1); return w.reduce((a, m) => a + m.uitgaven, 0) / w.length })
+  const trend = waarden.map((_, i) => { const w = waarden.slice(Math.max(0, i - 2), i + 1); return w.reduce((a, b) => a + b, 0) / w.length })
   const trendPath = shown.length ? trend.map((v, i) => `${i === 0 ? 'M' : 'L'}${cx(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ') : ''
   const onMove = (e: UiMouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -373,29 +374,68 @@ function UitgavenView({ maanden, onClose }: { maanden: MaandTotaal[]; onClose: (
   }
   const panel = 'opus-panel rounded-2xl border border-[#e5e8e1] bg-white'
   const maandRij = [...maanden].reverse()
+  // Totalen per categorie: 2026 t/m zelfde maand als 2025 (appels-met-appels) + volledig jaar 2025 + YoY %
+  const cmpNrU = Math.max(1, (laatste?.maand_nr ?? 12) - 1)
+  const perCat = (jaar: number, tmb?: number) => {
+    const acc: Record<string, number> = {}
+    for (const m of maanden.filter(m => m.jaar === jaar && (tmb === undefined || m.maand_nr <= tmb))) for (const [c, v] of Object.entries(m.uitgaven_per_categorie || {})) acc[c] = (acc[c] ?? 0) + v
+    return acc
+  }
+  const cat25 = perCat(2025), cat26 = perCat(2026), cat25tm = perCat(2025, cmpNrU), cat26tm = perCat(2026, cmpNrU)
+  const catRows = Object.keys({ ...cat25, ...cat26 })
+    .map(c => ({ c, t26tm: cat26tm[c] ?? 0, t25tm: cat25tm[c] ?? 0, t25: cat25[c] ?? 0 }))
+    .map(r => ({ ...r, yoy: r.t25tm > 0 ? (r.t26tm / r.t25tm - 1) * 100 : null }))
+    .sort((a, b) => (b.t26tm + b.t25tm) - (a.t26tm + a.t25tm))
+  const catMax = catRows.length ? Math.max(...catRows.map(r => Math.max(r.t26tm, r.t25tm))) : 1
+  const tot26tm = catRows.reduce((a, r) => a + r.t26tm, 0)
+  const tot25tm = catRows.reduce((a, r) => a + r.t25tm, 0)
+  const tot25 = catRows.reduce((a, r) => a + r.t25, 0)
+  const totYoy = tot25tm > 0 ? (tot26tm / tot25tm - 1) * 100 : null
   return <section className={`${panel} mb-6 p-6`} aria-label="Uitgaven in detail">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="font-serif text-2xl">Uitgaven in detail</h2><p className="mt-1 text-sm text-[#73806c]">Echte uitgaven per financiële maand (24e t/m 23e) en per categorie per maand — klik een maand open voor de verdeling.</p></div>
-      <div className="flex items-center gap-2"><div className="flex rounded-lg bg-[#f2f4ed] p-1">{Object.keys(RANGES).map(r => <button key={r} onClick={() => { setRange(r); setHover(null) }} aria-pressed={range === r} className={`min-h-9 min-w-10 rounded-md px-2.5 text-[12px] ${range === r ? 'bg-white font-semibold shadow-sm' : 'text-[#75816e]'}`}>{r}</button>)}</div><button onClick={onClose} aria-label="Sluit uitgavenweergave" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#ccd6bd] hover:bg-[#eef2e6]"><Icon name="close" size={16} /></button></div>
+      <div><h2 className="font-serif text-2xl">Uitgaven in detail{categorie && <span className="text-[#8a5a2d]"> — {categorie}</span>}</h2><p className="mt-1 text-sm text-[#73806c]">Echte uitgaven per financiële maand (24e t/m 23e) en per categorie per maand — klik een maand open voor de verdeling. {categorie && <span className="font-medium text-[#8a5a2d]">De grafiek hierboven toont alleen categorie “{categorie}”.</span>}</p></div>
+      <div className="flex items-center gap-2">{categorie && <button onClick={() => { setCategorie(null); setHover(null) }} className="min-h-9 rounded-lg border border-[#e0cfa8] bg-[#faf3e6] px-3 text-[13px] font-medium text-[#8a5a2d] hover:bg-[#f3ead9]">← Alle uitgaven</button>}<div className="flex rounded-lg bg-[#f2f4ed] p-1">{Object.keys(RANGES).map(r => <button key={r} onClick={() => { setRange(r); setHover(null) }} aria-pressed={range === r} className={`min-h-9 min-w-10 rounded-md px-2.5 text-[12px] ${range === r ? 'bg-white font-semibold shadow-sm' : 'text-[#75816e]'}`}>{r}</button>)}</div><button onClick={onClose} aria-label="Sluit uitgavenweergave" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#ccd6bd] hover:bg-[#eef2e6]"><Icon name="close" size={16} /></button></div>
     </div>
     <div className="relative overflow-x-auto">
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[760px]" role="img" aria-label="Uitgaven per maand: balken per maand met trendlijn; beweeg eroverheen voor het exacte bedrag" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[760px]" role="img" aria-label={categorie ? `Uitgaven per maand — categorie ${categorie}: balken met trendlijn; beweeg eroverheen voor het exacte bedrag` : 'Uitgaven per maand: balken per maand met trendlijn; beweeg eroverheen voor het exacte bedrag'} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
       {[0, 1, 2, 3, 4].map(i => { const v = (yTop * i) / 4; const y = Y(v); return <g key={i}><line x1={L} x2={R} y1={y} y2={y} stroke={i === 0 ? '#dde3d0' : '#edf0e7'} strokeDasharray={i === 0 ? undefined : '3 4'} /><text x={L - 10} y={y + 4} fontSize="11.5" fill="#7b8575" textAnchor="end">{kEur(v)}</text></g> })}
-      {shown.map((m, i) => { const actueel = m.maand === laatste?.maand; return <g key={m.maand}><rect x={cx(i) - bw / 2} y={Y(m.uitgaven)} width={bw} height={Math.max((H - B) - Y(m.uitgaven), 1)} rx="5" fill={actueel ? (hover === i ? '#6f451f' : '#8a5a2d') : (hover === i ? '#b28a52' : '#c9a06b')}><title>{`${m.maand} (${periodeGrenzen(m.jaar, m.maand_nr)}): ${euro(m.uitgaven)}`}</title></rect>{toonWaarde && <text x={cx(i)} y={Y(m.uitgaven) - 7} fontSize="10.5" fill="#7a6a4d" textAnchor="middle">{euro(m.uitgaven)}</text>}{toonLabel(i) && <text x={cx(i)} y={H - 14} fontSize="11.5" fill="#7b8575" textAnchor="middle">{maandLabel(m, i, n)}</text>}</g> })}
+      {shown.map((m, i) => { const actueel = m.maand === laatste?.maand; const w = waarden[i]; return <g key={m.maand}><rect x={cx(i) - bw / 2} y={Y(w)} width={bw} height={Math.max((H - B) - Y(w), w > 0 ? 1 : 0)} rx="5" fill={actueel ? (hover === i ? '#6f451f' : '#8a5a2d') : (hover === i ? '#b28a52' : '#c9a06b')}><title>{`${m.maand} (${periodeGrenzen(m.jaar, m.maand_nr)}): ${categorie ? `${euro(w)} aan “${categorie}” (totaal maand: ${euro(m.uitgaven)})` : euro(m.uitgaven)}`}</title></rect>{toonWaarde && w > 0 && <text x={cx(i)} y={Y(w) - 7} fontSize="10.5" fill="#7a6a4d" textAnchor="middle">{euro(w)}</text>}{toonLabel(i) && <text x={cx(i)} y={H - 14} fontSize="11.5" fill="#7b8575" textAnchor="middle">{maandLabel(m, i, n)}</text>}</g> })}
       {shown.length > 0 && <path d={trendPath} fill="none" stroke="#6b4a26" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
       {shown.map((m, i) => <circle key={`t-${m.maand}`} cx={cx(i)} cy={Y(trend[i])} r={hover === i ? 5 : 3.2} fill={hover === i ? '#6b4a26' : '#ffffff'} stroke="#6b4a26" strokeWidth="2"><title>{`trend (3-maands gemiddelde) t/m ${m.maand}: ${euro(trend[i])}`}</title></circle>)}
       {hover !== null && <line x1={cx(hover)} x2={cx(hover)} y1={T - 10} y2={H - B} stroke="#c4a06a" strokeDasharray="3 3" />}
     </svg>
-    {hover !== null && shown[hover] && <div className="pointer-events-none absolute z-10 rounded-lg border border-[#e3d5bd] bg-white/95 px-3 py-2 text-center shadow-md" style={{ left: `${(cx(hover) / W) * 100}%`, top: `${(Y(shown[hover].uitgaven) / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 12px))' }}><div className="whitespace-nowrap text-[13px] font-semibold text-[#6b4a26]">{euro(shown[hover].uitgaven)}</div><div className="whitespace-nowrap text-[11px] text-[#6d7a63]">maand {maandLabel(shown[hover], hover, n)} · {periodeGrenzen(shown[hover].jaar, shown[hover].maand_nr)}</div></div>}
+    {hover !== null && shown[hover] && <div className="pointer-events-none absolute z-10 rounded-lg border border-[#e3d5bd] bg-white/95 px-3 py-2 text-center shadow-md" style={{ left: `${(cx(hover) / W) * 100}%`, top: `${(Y(waarden[hover]) / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 12px))' }}><div className="whitespace-nowrap text-[13px] font-semibold text-[#6b4a26]">{euro(waarden[hover])}{categorie && <span className="text-[11px] font-normal"> in {categorie}</span>}</div><div className="whitespace-nowrap text-[11px] text-[#6d7a63]">maand {maandLabel(shown[hover], hover, n)} · {periodeGrenzen(shown[hover].jaar, shown[hover].maand_nr)}{categorie ? ` · totaal maand: ${euro(shown[hover].uitgaven)}` : ''}</div></div>}
     </div>
-    <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[12px] text-[#73806a]"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#c9a06b]" />uitgaven per maand</span><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#8a5a2d]" />huidige maand ({laatste?.maand})</span><span className="inline-flex items-center gap-1.5"><span className="h-[2.5px] w-5 rounded bg-[#6b4a26]" />trend: 3-maands gemiddelde</span></div>
-    <div className="mt-5 grid gap-6 xl:grid-cols-[1fr_1.4fr]">
-      <div className="max-h-72 overflow-y-auto rounded-xl border border-[#edf0e7] pr-2">{maandRij.map(m => <div key={m.maand} className="flex items-center justify-between border-b border-[#f1f3ea] px-3 py-2 text-[13px] last:border-0"><span className="text-[#5f6d55]">maand {MAAND_KORT[m.maand_nr - 1]} {m.jaar} · {periodeGrenzen(m.jaar, m.maand_nr)}</span><span className="font-medium tabular-nums">{euro(m.uitgaven)}</span></div>)}</div>
-      <div className="max-h-72 overflow-y-auto rounded-xl border border-[#edf0e7] pr-2">{maandRij.map((m, idx) => {
+    <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[12px] text-[#73806a]"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#c9a06b]" />{categorie ? `uitgaven per maand — ${categorie}` : 'uitgaven per maand'}</span><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#8a5a2d]" />huidige maand ({laatste?.maand})</span><span className="inline-flex items-center gap-1.5"><span className="h-[2.5px] w-5 rounded bg-[#6b4a26]" />trend: 3-maands gemiddelde</span></div>
+    <section className="mt-6" aria-label="Totalen per categorie per jaar">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-semibold">Totalen per categorie</h3>
+        <p className="text-[12px] text-[#8a9179]">2026 t/m maand {String(cmpNrU).padStart(2, '0')}-26 vs 2025 t/m maand {String(cmpNrU).padStart(2, '0')}-25 (zelfde periode; de lopende maand {laatste?.maand} telt niet mee in de vergelijking). Klik een rij om de grafiek hierboven te filteren.</p>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-[#edf0e7]">
+        <div className="min-w-[680px]">
+          <div className="flex items-center gap-3 border-b border-[#e8ebdf] bg-[#f6f8f1] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#5f6d55]"><span className="w-44 shrink-0">Categorie</span><span className="min-w-24 flex-1">Verdeling</span><span className="w-28 shrink-0 text-right">2026 t/m {String(cmpNrU).padStart(2, '0')}</span><span className="w-28 shrink-0 text-right">2025 t/m {String(cmpNrU).padStart(2, '0')}</span><span className="w-16 shrink-0 text-right">Δ%</span><span className="w-28 shrink-0 text-right">2025 heel jaar</span></div>
+          <div className="flex items-center gap-3 border-b border-[#e8ebdf] bg-[#fbfcf6] px-3 py-2 text-[13px] font-semibold"><span className="w-44 shrink-0">Totaal</span><span className="min-w-24 flex-1" /><span className="w-28 shrink-0 text-right tabular-nums">{euro(tot26tm)}</span><span className="w-28 shrink-0 text-right tabular-nums text-[#77836b]">{euro(tot25tm)}</span><span className={`w-16 shrink-0 text-right ${totYoy !== null && totYoy >= 0 ? 'text-[#8a4a2d]' : 'text-[#526d3d]'}`}>{totYoy === null ? '—' : pctStr(totYoy)}</span><span className="w-28 shrink-0 text-right tabular-nums text-[#77836b]">{euro(tot25)}</span></div>
+          {catRows.map(r => <button key={r.c} type="button" onClick={() => { setCategorie(r.c === categorie ? null : r.c); setHover(null) }} title={r.c === categorie ? 'Klik om het categorie-filter te verwijderen' : `Filter de grafiek op “${r.c}”`} className={`flex w-full items-center gap-3 border-b border-[#f1f3ea] px-3 py-2 text-left text-[13px] last:border-0 hover:bg-[#f4f0e4] ${r.c === categorie ? 'bg-[#f3ead9] ring-1 ring-inset ring-[#d9c49a]' : ''}`}>
+            <span className="w-44 shrink-0 truncate font-medium" title={r.c}>{r.c}</span>
+            <span className="min-w-24 flex-1"><span className="block h-2.5 rounded bg-[#eef1e7]"><span className={`block h-2.5 rounded ${r.c === categorie ? 'bg-[#8a5a2d]' : 'bg-[#a9854f]'}`} style={{ width: `${Math.max((Math.max(r.t26tm, r.t25tm) / catMax) * 100, 2)}%` }} /></span></span>
+            <span className="w-28 shrink-0 text-right tabular-nums">{euro(r.t26tm)}</span>
+            <span className="w-28 shrink-0 text-right tabular-nums text-[#77836b]">{euro(r.t25tm)}</span>
+            <span className={`w-16 shrink-0 text-right font-medium ${r.yoy === null ? 'text-[#a9a294]' : r.yoy >= 0 ? 'text-[#8a4a2d]' : 'text-[#526d3d]'}`}>{r.yoy === null ? 'nieuw' : pctStr(r.yoy)}</span>
+            <span className="w-28 shrink-0 text-right tabular-nums text-[#77836b]">{euro(r.t25)}</span>
+          </button>)}
+        </div>
+      </div>
+    </section>
+    {categorie && <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1.5 rounded-xl border border-[#e3d5bd] bg-[#faf3e6] px-4 py-3 text-[13px] text-[#6b4a26]"><span><strong>{categorie}</strong> over de getoonde periode ({range}): <strong className="tabular-nums">{euro(shown.reduce((a, m) => a + (m.uitgaven_per_categorie?.[categorie] ?? 0), 0))}</strong></span><span>gemiddeld per maand: <strong className="tabular-nums">{euro(shown.length ? shown.reduce((a, m) => a + (m.uitgaven_per_categorie?.[categorie] ?? 0), 0) / shown.length : 0)}</strong></span><button onClick={() => setCategorie(null)} className="ml-auto min-h-9 rounded-lg border border-[#e0cfa8] bg-white px-3 text-[12px] font-medium hover:bg-[#f3ead9]">← Terug naar alle uitgaven</button></div>}
+    <p className="mt-5 text-[12px] text-[#8a9179]">Klik op een categorie in de totalentabel of in een maand hieronder om de grafiek hierboven alleen daarop te filteren — klik nogmaals (of “← Alle uitgaven”) om terug te gaan.</p>
+    <div className="mt-2">
+      <div className="max-h-96 overflow-y-auto rounded-xl border border-[#edf0e7] pr-2">{maandRij.map((m, idx) => {
         const cats = Object.entries(m.uitgaven_per_categorie || {}).sort((a, b) => b[1] - a[1])
         const max = cats.length ? cats[0][1] : 1
-        return <details key={m.maand} className="border-b border-[#edf0e7] last:border-0" {...(idx === 0 ? { defaultOpen: true } : {})}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-[13px] [&::-webkit-details-marker]:hidden"><span className="font-medium">maand {MAAND_KORT[m.maand_nr - 1]} {m.jaar} · {periodeGrenzen(m.jaar, m.maand_nr)}</span><span className="flex items-center gap-2"><span className="font-medium">{euro(m.uitgaven)}</span><Icon name="down" size={14} /></span></summary>
-          <div className="px-3 pb-3">{cats.length === 0 && <p className="text-[12px] text-[#77836b]">Geen uitgaven in deze maand.</p>}{cats.map(([c, v]) => <div key={c} className="mb-1.5 flex items-center gap-2 text-[12px]"><span className="w-40 shrink-0 truncate text-[#5f6d55]" title={c}>{c}</span><div className="h-2.5 min-w-8 flex-1 rounded bg-[#eef1e7]"><div className="h-2.5 rounded bg-[#a9854f]" style={{ width: `${Math.max((v / max) * 100, 2)}%` }} /></div><span className="w-24 shrink-0 text-right font-medium">{euro(v)}</span></div>)}</div>
+        const catVal = categorie ? (m.uitgaven_per_categorie?.[categorie] ?? 0) : null
+        return <details key={m.maand} className="border-b border-[#edf0e7] last:border-0" {...(idx === 0 ? { defaultOpen: true } : {})}><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-[13px] [&::-webkit-details-marker]:hidden"><span className="font-medium">maand {MAAND_KORT[m.maand_nr - 1]} {m.jaar} · {periodeGrenzen(m.jaar, m.maand_nr)}</span><span className="flex items-center gap-2"><span className="font-medium tabular-nums">{categorie ? `${euro(catVal ?? 0)} van ${euro(m.uitgaven)}` : euro(m.uitgaven)}</span><Icon name="down" size={14} /></span></summary>
+          <div className="px-3 pb-3">{cats.length === 0 && <p className="text-[12px] text-[#77836b]">Geen uitgaven in deze maand.</p>}{cats.map(([c, v]) => <button key={c} type="button" onClick={() => setCategorie(c === categorie ? null : c)} title={c === categorie ? 'Klik om het categorie-filter te verwijderen' : `Filter de grafiek op “${c}”`} className={`mb-1.5 flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-[12px] hover:bg-[#f4f0e4] ${c === categorie ? 'bg-[#f3ead9] ring-1 ring-[#d9c49a]' : ''}`}><span className="w-40 shrink-0 truncate text-[#5f6d55]" title={c}>{c}</span><div className="h-2.5 min-w-8 flex-1 rounded bg-[#eef1e7]"><div className={`h-2.5 rounded ${c === categorie ? 'bg-[#8a5a2d]' : 'bg-[#a9854f]'}`} style={{ width: `${Math.max((v / max) * 100, 2)}%` }} /></div><span className="w-24 shrink-0 text-right font-medium tabular-nums">{euro(v)}</span></button>)}</div>
         </details>
       })}</div>
     </div>
