@@ -1,5 +1,10 @@
 {
+  "title": "magnus opus · financieel overzicht",
+  "language": "nl",
   "description": "Beheer je privéfinanciën op één plek met inzicht in uitgaven, vermogen, beleggingen en documenten, plus overzichtelijke voorbereiding op je belastingaangifte.",
+  "icons": {
+    "icon": "/favicon.svg"
+  },
   "robots": {
     "index": false
   },
