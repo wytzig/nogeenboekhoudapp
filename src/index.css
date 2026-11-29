@@ -1,0 +1,119 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Lora:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'DM Sans', sans-serif;
+  --font-serif: 'Lora', Georgia, serif;
+}
+
+/* Theme adapter keeps all existing views and their interactive states in sync. */
+@layer utilities {
+  .opus-app {
+    --opus-gold: #a17b32;
+    --opus-edge: #d4c497;
+    background-image: radial-gradient(ellipse at 94% 0%, #d4c49720, transparent 45%);
+  }
+  .opus-app .opus-panel {
+    border-color: var(--opus-edge);
+    box-shadow: 0 1px 0 #d8bb7333 inset, 0 5px 24px #325d4110;
+  }
+  .opus-app .theme-toggle {
+    border-color: var(--opus-edge);
+    color: var(--opus-gold);
+  }
+  .opus-app nav [aria-current='page'] {
+    box-shadow: inset 3px 0 var(--opus-gold), 0 0 18px #68aa6610;
+  }
+  .opus-app h1 { color: #344f3e; }
+  .opus-app [class*="bg-[#304e3e]"] {
+    border: 1px solid #bba15b;
+    box-shadow: 0 0 18px #578e4320;
+  }
+  .opus-app[data-theme='dark'] {
+    color-scheme: dark;
+    --opus-gold: #e2c581;
+    --opus-edge: #6b603c;
+    color: #f0efdf;
+    background-color: #0d1915;
+    background-image: radial-gradient(ellipse at 92% 0%, #8d743a20, transparent 40%), radial-gradient(ellipse at 30% 50%, #326c4320, transparent 65%);
+  }
+  .opus-app[data-theme='dark'] :is(aside, header, [role='dialog']) {
+    background-color: #12231c;
+    border-color: #655d3c;
+  }
+  .opus-app[data-theme='dark'] [class*='text-[#'] {
+    color: #bdc9b8;
+  }
+  .opus-app[data-theme='dark'] :is(h1, h2, strong) {
+    color: #f0dfaf;
+  }
+  .opus-app[data-theme='dark'] [class*='border-[#'] {
+    border-color: #35493a;
+  }
+  .opus-app[data-theme='dark'] :is([class*='bg-[#e'], [class*='bg-[#f']) {
+    background-color: #203328;
+  }
+  .opus-app[data-theme='dark'] .bg-white {
+    background-color: #172920;
+  }
+  .opus-app[data-theme='dark'] .opus-panel {
+    background: linear-gradient(145deg, #1b2e24, #14261e);
+    border-color: var(--opus-edge);
+    box-shadow: inset 0 1px 0 #d2b56826, 0 0 25px #4e8a3820, 0 8px 28px #00000024;
+  }
+  .opus-app[data-theme='dark'] nav button:hover {
+    background-color: #263c2d;
+  }
+  .opus-app[data-theme='dark'] nav [aria-current='page'] {
+    background: linear-gradient(90deg, #34452c, #243c2b);
+    color: #ecd69d;
+  }
+  .opus-app[data-theme='dark'] [class*='bg-[#304e3e]'] {
+    background-color: #345a40;
+    color: #fff3d3;
+    border-color: #b99b51;
+    box-shadow: 0 0 20px #7bb2511c;
+  }
+  .opus-app[data-theme='dark'] :is([class*='text-[#5'], [class*='text-[#4']) {
+    color: #b6d79b;
+  }
+  .opus-app[data-theme='dark'] [class*='text-[#a64c38]'] {
+    color: #f1a993;
+  }
+  .opus-app[data-theme='dark'] [class*='text-[#7c6032]'] {
+    color: #ecd49a;
+  }
+  .opus-app[data-theme='dark'] .theme-toggle {
+    color: var(--opus-gold);
+    border-color: var(--opus-edge);
+  }
+  .opus-app[data-theme='dark'] span[style*='color'] {
+    color: #d7c995 !important;
+  }
+  .opus-app[data-theme='dark'] svg text { fill: #becbb5; }
+  .opus-app[data-theme='dark'] svg line { stroke: #35493a; }
+  .opus-app[data-theme='dark'] svg path[stroke='#72885b'] { stroke: #c6b576; }
+  .opus-app[data-theme='dark'] svg circle[fill='#72885b'] { fill: #e2c581; stroke: #203328; }
+  .opus-app[data-theme='dark'] input::placeholder { color: #a8b59f; opacity: 1; }
+  .opus-app :focus-visible { outline-color: #b99b51; }
+}
+
+@layer base {
+  body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  button, summary, select { cursor: pointer; }
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
