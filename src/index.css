@@ -96,6 +96,83 @@
   .opus-app[data-theme='dark'] svg circle[fill='#72885b'] { fill: #e2c581; stroke: #203328; }
   .opus-app[data-theme='dark'] input::placeholder { color: #a8b59f; opacity: 1; }
   .opus-app :focus-visible { outline-color: #b99b51; }
+
+  /* ---- Kleurschema's (gedefinieerd in src/instellingen/themas.ts) ----
+     'daglicht' en 'nacht' zijn de bestaande thema's en vallen onder de blokken hierboven;
+     de andere schema's zetten hier hun eigen variabelen; de gedeelde adapter eronder past ze toe. */
+  .opus-app .scheme-badge { color: var(--badge-ink, currentColor); }
+
+  .opus-app[data-scheme='oceaan'] {
+    color-scheme: dark;
+    --s-bg: #081420; --s-raise: #0d1c2a; --s-panel-a: #10222f; --s-panel-b: #0c1a26;
+    --s-edge: #1d3346; --s-text: #dbe7ee; --s-muted: #9fb4c0; --s-head: #e8f1f6;
+    --s-chip: #12242f; --s-btn: #0f4c5c; --s-btn-ink: #dff6fb; --s-accent: #4cc3d9;
+    --s-glow: #4cc3d92e; --s-nav: linear-gradient(90deg, #12303c, #0e2531);
+  }
+  .opus-app[data-scheme='zonsondergang'] {
+    color-scheme: dark;
+    --s-bg: #1a100d; --s-raise: #241611; --s-panel-a: #2b1c15; --s-panel-b: #241811;
+    --s-edge: #4a2f24; --s-text: #f3e4da; --s-muted: #c4a493; --s-head: #f7e8dd;
+    --s-chip: #33211a; --s-btn: #7c3f21; --s-btn-ink: #ffe9dc; --s-accent: #e8915a;
+    --s-glow: #e8915a2e; --s-nav: linear-gradient(90deg, #3d241a, #2e1c14);
+  }
+  .opus-app[data-scheme='perkament'] {
+    color-scheme: light;
+    --s-bg: #f6efe1; --s-raise: #fbf6ea; --s-panel-a: #fffaf0; --s-panel-b: #fdf6e9;
+    --s-edge: #e0d3b8; --s-text: #3a2f23; --s-muted: #8a7a63; --s-head: #4a3a26;
+    --s-chip: #efe6d2; --s-btn: #7c4f24; --s-btn-ink: #fff6e8; --s-accent: #8a5a2d;
+    --s-glow: #8a5a2d1f; --s-nav: #efe3cc;
+  }
+  .opus-app[data-scheme='lavendel'] {
+    color-scheme: light;
+    --s-bg: #f2f0fa; --s-raise: #faf9fd; --s-panel-a: #ffffff; --s-panel-b: #f7f5fc;
+    --s-edge: #ddd6f0; --s-text: #2c2740; --s-muted: #7d7699; --s-head: #3d3560;
+    --s-chip: #ece8f8; --s-btn: #5b4aa8; --s-btn-ink: #f4f1ff; --s-accent: #6d5bb8;
+    --s-glow: #6d5bb81f; --s-nav: #e9e4f8;
+  }
+  .opus-app[data-scheme='mono'] {
+    color-scheme: dark;
+    --s-bg: #0f1012; --s-raise: #151719; --s-panel-a: #1b1d20; --s-panel-b: #17191c;
+    --s-edge: #2c2f33; --s-text: #e8e8ea; --s-muted: #9a9ea6; --s-head: #f4f4f5;
+    --s-chip: #202225; --s-btn: #3a3d42; --s-btn-ink: #f4f4f5; --s-accent: #d4d4d8;
+    --s-glow: #d4d4d81f; --s-nav: linear-gradient(90deg, #26282c, #1d1f23);
+  }
+
+  /* Gedeelde scheme-adapter. Staat ná het [data-theme='dark'] blok hierboven en heeft
+     hogere specificiteit, dus wint bij dark-gebaseerde schema's. */
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) {
+    color: var(--s-text);
+    background-color: var(--s-bg);
+    background-image: radial-gradient(ellipse at 92% 0%, var(--s-glow), transparent 42%), radial-gradient(ellipse at 28% 60%, var(--s-glow), transparent 60%);
+  }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) :is(aside, header, [role='dialog']) { background-color: var(--s-raise); border-color: var(--s-edge); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) .opus-panel { background: linear-gradient(145deg, var(--s-panel-a), var(--s-panel-b)); border-color: var(--s-edge); box-shadow: 0 1px 0 var(--s-glow) inset, 0 8px 28px #00000022; }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) [class*='text-[#'] { color: var(--s-muted); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) :is(h1, h2, strong) { color: var(--s-head); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) [class*='border-[#'] { border-color: var(--s-edge); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) :is([class*='bg-[#e'], [class*='bg-[#f']) { background-color: var(--s-chip); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) .bg-white { background-color: var(--s-panel-b); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) [class*='bg-[#304e3e]'] { background-color: var(--s-btn); color: var(--s-btn-ink); border: 1px solid var(--s-accent); box-shadow: 0 0 18px var(--s-glow); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) nav button:hover { background-color: var(--s-chip); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) nav [aria-current='page'] { background: var(--s-nav); color: var(--s-accent); box-shadow: inset 3px 0 var(--s-accent), 0 0 18px var(--s-glow); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) .theme-toggle { border-color: var(--s-edge); color: var(--s-accent); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) :is([class*='text-[#5'], [class*='text-[#4']) { color: var(--s-accent); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) input[type='checkbox'] { accent-color: var(--s-accent); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) svg text { fill: var(--s-muted); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) svg line { stroke: var(--s-edge); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) svg path[stroke='#72885b'] { stroke: var(--s-accent); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) svg circle[fill='#72885b'] { fill: var(--s-accent); stroke: var(--s-panel-b); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) svg linearGradient stop { stop-color: var(--s-accent); }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) input::placeholder { color: var(--s-muted); opacity: 1; }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) :focus-visible { outline-color: var(--s-accent); }
+
+  /* Zachte overgangen bij het wisselen van kleurschema (uit te zetten via Instellingen). */
+  .opus-app :is(div, aside, header, main, section, button, a, input, summary, label, [role='dialog'], h1, h2, h3, p, strong, span, svg path, svg circle, svg line, svg text) {
+    transition-property: background-color, border-color, color, box-shadow, fill, stroke, transform;
+    transition-duration: 0.3s;
+    transition-timing-function: ease;
+  }
+  .opus-app.zonder-overgangen, .opus-app.zonder-overgangen * { transition: none !important; }
 }
 
 @layer base {
@@ -116,4 +193,28 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+@layer base {
+  .opus-app kbd {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid #c9d4bd;
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    padding: 1px 6px;
+    background: #f6f8f1;
+  }
+  .opus-app[data-theme='dark'] kbd { background: #203328; border-color: #35493a; }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) kbd { background: var(--s-chip); border-color: var(--s-edge); color: var(--s-text); }
+
+  .opus-app, .opus-app * { scrollbar-width: thin; scrollbar-color: #c9d4bd transparent; }
+  .opus-app ::-webkit-scrollbar, .opus-app *::-webkit-scrollbar { width: 10px; height: 10px; }
+  .opus-app ::-webkit-scrollbar-thumb, .opus-app *::-webkit-scrollbar-thumb { background-color: #c9d4bd; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+  .opus-app ::-webkit-scrollbar-track, .opus-app *::-webkit-scrollbar-track { background: transparent; }
+  .opus-app[data-theme='dark'], .opus-app[data-theme='dark'] * { scrollbar-color: #35493a transparent; }
+  .opus-app[data-theme='dark'] ::-webkit-scrollbar-thumb, .opus-app[data-theme='dark'] *::-webkit-scrollbar-thumb { background-color: #35493a; }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']), .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) * { scrollbar-color: var(--s-edge) transparent; }
+  .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) ::-webkit-scrollbar-thumb, .opus-app[data-scheme]:not([data-scheme='daglicht']):not([data-scheme='nacht']) *::-webkit-scrollbar-thumb { background-color: var(--s-edge); }
 }

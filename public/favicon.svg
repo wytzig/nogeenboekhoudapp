@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <title>magnus opus</title>
+  <circle cx="12" cy="12" r="10" fill="#2f4d40"/>
+  <path d="M12 12V2a10 10 0 0 1 10 10z" fill="#d5c496"/>
+  <path d="M12 12V2A10 10 0 0 0 2 12z" fill="#6f8a73"/>
+</svg>
