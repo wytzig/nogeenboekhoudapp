@@ -23,16 +23,17 @@ const navIcons = ['grid', 'wallet', 'arrows', 'chart', 'sun', 'diamond', 'file',
 const RANGES: Record<string, number> = { '1M': 1, '3M': 3, '6M': 6, '1J': 12, 'Alles': 999 }
 
 // CBS inflatie (jaarmutatie CPI, tabel 70936NED) — live uit de browser, met strikte client-side limiet.
-const CBS_TABLE = '70936NED' // jaarmutatie CPI (inflatie), maandelijks
+const CBS_TABLE = '86141NED' // "Consumentenprijzen; CPI 2025=100, index en mutaties" — opvolger van 70936NED
+const CBS_MEASURE = 'M000238' // jaarmutatie CPI (% t.o.v. zelfde maand een jaar eerder)
+const CBS_CATEGORIE = 'T001112' // 000000 Alle bestedingen
 const CBS_MIN_INTERVAL_MS = 60_000 // fair use: max 1 request per minuut
 const CBS_CACHE_TTL_MS = 24 * 60 * 60 * 1000 // 24 uur browser-cache
-// CBS migreerde de OData API: probeer eerst het nieuwe datasets.cbs.nl-pad, dan het legacy opendata.cbs.nl-pad.
+// CBS migreerde de OData API naar datasets.cbs.nl (oude opendata.cbs.nl geeft 404). Tabel 86141NED heeft alleen Observations, geen TypedDataSet.
 const CBS_PATHS = [
-  `https://datasets.cbs.nl/odata/v1/CBS/${CBS_TABLE}/TypedDataSet`,
   `https://datasets.cbs.nl/odata/v1/CBS/${CBS_TABLE}/Observations`,
   `https://opendata.cbs.nl/ODataApi/${CBS_TABLE}/TypedDataSet`,
 ]
-const CBS_QUERY = '?$top=1000&$orderby=Perioden%20desc'
+const CBS_QUERY = `?$filter=Measure%20eq%20%27${CBS_MEASURE}%27%20and%20Bestedingscategorieen%20eq%20%27${CBS_CATEGORIE}%27%20and%20Perioden%20ge%20%272024MM01%27&$orderby=Perioden%20desc&$top=2000`
 
 type CbsState = { data: Record<string, number>; status: 'idle' | 'loading' | 'ok' | 'error'; error: string | null; lastFetch: number | null; source: 'cache' | 'live' | null }
 
@@ -55,29 +56,32 @@ function useCbsInflatie(): CbsState & { reload: () => void } {
     setState(s => ({ ...s, status: 'loading', error: null }))
     try {
       let json: any = null
-      let lastErr = ''
+      const errs: string[] = []
       for (const base of CBS_PATHS) {
         try {
           const res = await fetch(base + CBS_QUERY)
           if (res.status === 429) throw new Error('CBS API gaf HTTP 429 (Too Many Requests): te veel API-requests. Wacht minstens 1 minuut en probeer opnieuw.')
           if (res.status === 500) throw new Error('CBS API gaf HTTP 500 (CBS weigert queries met >10.000 records). Probeer het over 1 minuut opnieuw.')
-          if (res.status === 404) { lastErr = `404 op ${base}`; continue }
-          if (!res.ok) { lastErr = `HTTP ${res.status} op ${base}`; continue }
+          if (res.status === 404) { errs.push(`404 op ${base}`); continue }
+          if (!res.ok) { errs.push(`HTTP ${res.status} op ${base}`); continue }
           json = await res.json()
           break
         } catch (e) {
           if (String((e as Error).message).startsWith('CBS API gaf')) throw e
-          lastErr = String((e as Error).message || e)
+          errs.push(`${String((e as Error).message || e)} (${base})`)
         }
       }
-      if (!json) throw new Error(`CBS API gaf geen geldige response (${lastErr}). Probeer het over 1 minuut opnieuw.`)
+      if (!json) throw new Error(`CBS API gaf geen geldige response: ${errs.join('; ')}. Probeer het over 1 minuut opnieuw.`)
       const rows: Record<string, unknown>[] = Array.isArray(json) ? json : (json.value || [])
       const data: Record<string, number> = {}
+      const normPeriode = (p: string) => { const m = /^(\d{4})MM(\d{2})$/.exec(p); return m ? `${m[1]}M${m[2]}` : (/^\d{4}M\d{2}$/.test(p) ? p : null) } // nieuwe portal: 2026MM10 → 2026M10
       for (const r of rows) {
-        const p = String(r.Perioden || '')
-        if (!/^\d{4}M\d{2}$/.test(p)) continue
-        const key = Object.keys(r).find(k => k !== 'Perioden' && k !== 'ID' && typeof r[k] === 'number' && /jaarmutatie/i.test(k))
-          || Object.keys(r).find(k => k !== 'Perioden' && k !== 'ID' && typeof r[k] === 'number')
+        const p = normPeriode(String(r.Perioden || ''))
+        if (!p) continue
+        if (r.Measure !== undefined && String(r.Measure) !== CBS_MEASURE) continue // alleen jaarmutatie CPI (M000238)
+        const key = Object.keys(r).find(k => k !== 'Perioden' && k !== 'Id' && k !== 'ID' && typeof r[k] === 'number' && /jaarmutatie/i.test(k))
+          || (typeof r.Value === 'number' ? 'Value' : undefined)
+          || Object.keys(r).find(k => k !== 'Perioden' && k !== 'Id' && k !== 'ID' && typeof r[k] === 'number')
         if (key) data[p] = Number(r[key])
       }
       if (!Object.keys(data).length) throw new Error('CBS retourneerde geen bruikbare jaarmutaties (lege set).')
@@ -337,7 +341,7 @@ function InkomenView({ maanden, cbs, onClose }: { maanden: MaandTotaal[]; cbs: R
       </div>
       <p className="mt-2 text-[12px] leading-relaxed text-[#6d7a63]"><strong>Hoe vaak mag je dit fetchen?</strong> CBS publiceert geen harde rate-limit, maar wel fair use: queries met meer dan 10.000 records worden geweigerd (HTTP 500). Daarom houdt deze app zelf een strikte limiet aan: <strong>maximaal 1 request per 60 seconden</strong>, plus een <strong>24-uurs cache</strong> in je browser (localStorage). Bij te veel requests (HTTP 429) of een andere fout verschijnt hieronder een expliciete melding — de laatst gecachte data blijft dan zichtbaar.</p>
       {cbs.status === 'error' && <div role="alert" className="mt-2 rounded-lg border border-[#e3c2b8] bg-[#faeee7] px-3 py-2 text-[13px] font-medium text-[#8a4a2d]">{cbs.error}</div>}
-      {cbs.status === 'ok' && <p className="mt-2 text-[12px] text-[#75816c]">Bron: datasets.cbs.nl (OData v4, CORS-vrij) · {Object.keys(cbs.data).length} maanden geladen · recentste: {(() => { const ks = Object.keys(cbs.data).sort(); const k = ks[ks.length - 1]; return k ? `${k}: ${cbs.data[k].toFixed(1).replace('.', ',')}%` : '—' })()}</p>}
+      {cbs.status === 'ok' && <p className="mt-2 text-[12px] text-[#75816c]">Bron: datasets.cbs.nl (OData v4, CORS-vrij) · tabel {CBS_TABLE} · maat {CBS_MEASURE} (jaarmutatie CPI) · categorie {CBS_CATEGORIE} (alle bestedingen) · {Object.keys(cbs.data).length} maanden geladen · recentste: {(() => { const ks = Object.keys(cbs.data).sort(); const k = ks[ks.length - 1]; return k ? `${k}: ${cbs.data[k].toFixed(1).replace('.', ',')}%` : '—' })()}</p>}
     </div>
   </section>
 }
