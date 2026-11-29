@@ -28,10 +28,13 @@ npm run preview   # serveer de productie-build op http://localhost:8443
 
 ## 3. Koppeling met de datalaag
 
-Bij opstarten laadt de app (`src/App.tsx`):
+Bij opstarten laadt de app:
 
 - `/data/transacties.json` — alle transacties uit `jaar-2026/02-verwerkt/transacties-asn-2025-2026.csv`
-- `/data/maandtotalen.json` — inkomsten / uitgaven / saldo per financières maand (24e t/m 23e)
+- `/data/maandtotalen.json` — inkomsten / uitgaven / saldo + per-categorie per financiële maand (24e t/m 23e)
+- `/data/beleggingen.json` — Growth engine: composite boom uit de T212 activity statement (groep = mandje/sector, blad = positie)
+- `/data/bedrijven-documenten.json` — index van bedrijfsdocumenten (jaarrapporten/results)
+- `/data/documenten.json` — bronbestanden uit `01-bronnen/`
 
 Deze staan in `public/data/` (Vite serveert `public/` op `/`) en worden geregenereerd met:
 
@@ -49,15 +52,25 @@ cd "C:\Users\Admin\Documents\Digital documents\Boekhouding"
 python tools\asn_csv_naar_transacties.py   # 01-bronnen/bank/*.csv  -> 02-verwerkt/transacties-*.csv
 python tools\genereer_budget.py            # -> Budget 2026.xlsx + vergelijking-2025.md
 python tools\maak_diagrammen.py            # -> 02-verwerkt/diagrammen/*.png
+python tools\parseer_trading212.py         # 01-bronnen/broker/*.pdf -> 02-verwerkt/trading212-posities.json
 python tools\exporteer_data_naar_app.py    # -> app/boekhoudapp/public/data/*.json
 ```
 
+Bedrijfsdocumenten (jaarrapporten/results PDF's) voor de Beleggingen-pagina:
+zet ze in `jaar-2026/01-bronnen/bedrijven/<TICKER>/` (bijv. `PNL/annual-report-2025.pdf`)
+en run daarna `exporteer_data_naar_app.py` — ze verschijnen in de app onder "Fetch company
+results" met een in-app PDF-viewer en downloadknop (`public/documenten/` wordt meegeëxporteerd).
+
 ## 4. Structuur
 
-- `src/App.tsx` — de volledige app in één bestand (zie `AGENTS.md`: houd prototype-cohesie)
-- `public/data/` — gegenereerde JSON uit de datalaag (niet handmatig bewerken)
+- `src/App.tsx` — dashboard + alle pagina's behalve Beleggingen
+- `src/pages/BeleggingenPage.tsx` — Growth engine (T212): donut per mandje, recursieve composite-boom, company-modal met koers/kerngetallen/documenten
+- `src/lib/beleggingen.ts` — composite types (`GroepNode`/`PositieNode`) + recursieve helpers
+- `src/lib/marktdata.ts` — koersen (Yahoo, Stooq-fallback) + kerngetallen met expliciete rate-limits en cache
+- `src/lib/icons.tsx` — gedeelde iconen (CBS-inflatie hook zit in `App.tsx`)
+- `public/data/` + `public/documenten/` — gegenereerde data uit de datalaag (niet handmatig bewerken; staat in `.gitignore`)
 - `vite.config.ts` — Vite + Figma Make plugins, `@` alias naar `src`
 
-## 5. Nog demo/fictief (volgende stappen)
+## 5. Nog n.t.b. (volgende stappen)
 
-Potjes/vermogenswaardes, Beleggingen-posities (incl. PostNL), pensioenwaarden — die koppelen we later aan de T212/ASN jaaroverzichten en marktdata (zie `functioneel-design-boekhoud-magnus-opus.md`).
+Potjes/vermogenswaardes en pensioenwaarden — die koppelen we later aan de ASN/ABN/ABP jaaroverzichten (zie `functioneel-design-boekhoud-magnus-opus.md`).
