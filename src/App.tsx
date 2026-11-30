@@ -30,7 +30,7 @@ const RANGES: Record<string, number> = { '1M': 1, '3M': 3, '6M': 6, '1J': 12, 'A
 const CBS_TABLE = '86141NED' // "Consumentenprijzen; CPI 2025=100, index en mutaties" — opvolger van 70936NED
 const CBS_MEASURE = 'M000238' // jaarmutatie CPI (% t.o.v. zelfde maand een jaar eerder)
 const CBS_CATEGORIE = 'T001112' // 000000 Alle bestedingen
-const CBS_MIN_INTERVAL_MS = 60_000 // fair use: max 1 request per minuut
+const CBS_MIN_INTERVAL_MS = 62_000 // fair use: max 1 request per minuut + 2 s buffer — na 62 s is handmatig herhalen guaranteed toegestaan
 const CBS_CACHE_TTL_MS = 24 * 60 * 60 * 1000 // 24 uur browser-cache
 // CBS migreerde de OData API naar datasets.cbs.nl (oude opendata.cbs.nl geeft 404). Tabel 86141NED heeft alleen Observations, geen TypedDataSet.
 const CBS_PATHS = [
@@ -39,19 +39,22 @@ const CBS_PATHS = [
 ]
 const CBS_QUERY = `?$filter=Measure%20eq%20%27${CBS_MEASURE}%27%20and%20Bestedingscategorieen%20eq%20%27${CBS_CATEGORIE}%27%20and%20Perioden%20ge%20%272024MM01%27&$orderby=Perioden%20desc&$top=2000`
 
-type CbsState = { data: Record<string, number>; status: 'idle' | 'loading' | 'ok' | 'error'; error: string | null; lastFetch: number | null; source: 'cache' | 'live' | null }
+type CbsState = { data: Record<string, number>; status: 'idle' | 'loading' | 'ok' | 'error'; error: string | null; lastFetch: number | null; source: 'cache' | 'live' | null; wachtTot: number | null }
 
-function useCbsInflatie(): CbsState & { reload: () => void } {
-  const [state, setState] = useState<CbsState>({ data: {}, status: 'idle', error: null, lastFetch: null, source: null })
+function useCbsInflatie(): CbsState & { reload: () => void; nu: number } {
+  const [state, setState] = useState<CbsState>({ data: {}, status: 'idle', error: null, lastFetch: null, source: null, wachtTot: null })
+  const [nu, setNu] = useState(Date.now())
   const lastFetchRef = useRef(0)
   const inFlightRef = useRef(false)
+  // aftellen van de rate-limit countdown (elke seconde her-renderen)
+  useEffect(() => { const t = setInterval(() => setNu(Date.now()), 1000); return () => clearInterval(t) }, [])
   const fetchCbs = async (manual = false) => {
     if (inFlightRef.current) return // er loopt al een request (o.a. dubbele mount in dev) — stilzwijgend overslaan
     const now = Date.now()
     if (lastFetchRef.current && now - lastFetchRef.current < CBS_MIN_INTERVAL_MS) {
       if (manual) {
-        const wait = Math.ceil((CBS_MIN_INTERVAL_MS - (now - lastFetchRef.current)) / 1000)
-        setState(s => ({ ...s, status: 'error', error: `Te veel requests: maximaal 1× per 60 seconden (fair use). Volgende poging over ${wait} s — de laatst geladen CBS-data blijft gewoon zichtbaar.` }))
+        const tot = lastFetchRef.current + CBS_MIN_INTERVAL_MS
+        setState(s => ({ ...s, status: 'error', error: `Te veel requests: maximaal 1× per ${CBS_MIN_INTERVAL_MS / 1000} seconden (fair use). Volgende poging over ${Math.ceil((tot - now) / 1000)} s — de laatst geladen CBS-data blijft gewoon zichtbaar.`, wachtTot: tot }))
       }
       return
     }
@@ -90,7 +93,7 @@ function useCbsInflatie(): CbsState & { reload: () => void } {
       }
       if (!Object.keys(data).length) throw new Error('CBS retourneerde geen bruikbare jaarmutaties (lege set).')
       try { localStorage.setItem(`cbs-inflatie-${CBS_TABLE}`, JSON.stringify({ ts: now, data })) } catch { /* private mode */ }
-      setState({ data, status: 'ok', error: null, lastFetch: now, source: 'live' })
+      setState({ data, status: 'ok', error: null, lastFetch: now, source: 'live', wachtTot: null })
     } catch (e) {
       setState(s => ({ ...s, status: 'error', error: String((e as Error)?.message || e) }))
     } finally {
@@ -102,13 +105,13 @@ function useCbsInflatie(): CbsState & { reload: () => void } {
     try { c = JSON.parse(localStorage.getItem(`cbs-inflatie-${CBS_TABLE}`) || 'null') } catch { /* onleesbaar */ }
     if (c && c.data && Date.now() - c.ts < CBS_CACHE_TTL_MS) {
       lastFetchRef.current = c.ts
-      setState({ data: c.data, status: 'ok', error: null, lastFetch: c.ts, source: 'cache' })
+      setState({ data: c.data, status: 'ok', error: null, lastFetch: c.ts, source: 'cache', wachtTot: null })
     } else {
       void fetchCbs(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  return { ...state, reload: () => { void fetchCbs(true) } }
+  return { ...state, nu, reload: () => { void fetchCbs(true) } }
 }
 
 function periodeGrenzen(jaar: number, maand: number) {
@@ -344,7 +347,7 @@ function InkomenView({ maanden, transacties, cbs, onClose }: { maanden: MaandTot
     </div>
     <div className="mt-5 rounded-xl border border-[#e3e8d8] bg-[#f8faf3] p-4 text-sm">
       {/* Fair-use/regels (bewust niet in UI): CBS kent geen harde rate-limit maar weigert queries >10.000
-          records (HTTP 500). Daarom client-side max 1 request per 60 s + 24 u localStorage-cache; bij 429/500
+          records (HTTP 500). Daarom client-side max 1 request per 62 s (minuut + 2 s buffer) + 24 u localStorage-cache; bij 429/500
           verschijnt hieronder een expliciete melding en blijft de cache zichtbaar. Bron: datasets.cbs.nl
           OData v4, tabel 86141NED, maat M000238 (jaarmutatie CPI), categorie T001112 (alle bestedingen). */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -358,7 +361,7 @@ function InkomenView({ maanden, transacties, cbs, onClose }: { maanden: MaandTot
         </div>
         <button onClick={cbs.reload} disabled={cbs.status === 'loading'} className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-[#304e3e] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[#213c2d] disabled:opacity-50"><Icon name="refresh" size={16} />{cbs.status === 'loading' ? 'Ophalen…' : 'CBS-data herladen'}</button>
       </div>
-      {cbs.status === 'error' && <div role="alert" className="mt-2 rounded-lg border border-[#e3c2b8] bg-[#faeee7] px-3 py-2 text-[13px] font-medium text-[#8a4a2d]">{cbs.error}</div>}
+      {cbs.status === 'error' && <div role="alert" className="mt-2 rounded-lg border border-[#e3c2b8] bg-[#faeee7] px-3 py-2 text-[13px] font-medium text-[#8a4a2d]">{cbs.wachtTot && cbs.nu < cbs.wachtTot ? `Te veel requests: maximaal 1× per ${CBS_MIN_INTERVAL_MS / 1000} s (fair use). Volgende poging over ${Math.max(0, Math.ceil((cbs.wachtTot - cbs.nu) / 1000))} s — de laatst geladen CBS-data blijft gewoon zichtbaar.` : cbs.error}</div>}
     </div>
   </section>
 }
