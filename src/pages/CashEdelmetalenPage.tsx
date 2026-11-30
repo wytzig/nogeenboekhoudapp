@@ -62,7 +62,7 @@ function SerieChart({ titel, data, kleur, yFmt }: { titel: string; data: { datum
       {hover !== null && <line x1={X(hover)} x2={X(hover)} y1={T} y2={H - B} stroke="#9fb08a" strokeDasharray="3 3" />}
       {data.map((d, i) => i % stap === 0 || i === n - 1 ? <text key={d.datum} x={X(i)} y={H - 8} fontSize="12.5" fill="#6b7562" textAnchor="middle">{fmtDatumKort(d.datum)}</text> : null)}
     </svg>
-    {hover !== null && mPos && data[hover] && <HoverTip x={mPos.x} y={mPos.y}><div className={tooltipValue}>{yFmt(data[hover].slot)}</div><div className={tooltipSub}>{fmtDatumKort(data[hover].datum)}</div></HoverTip>}
+    {hover !== null && mPos && data[hover] && <HoverTip x={mPos.x} y={mPos.y}><div className={tooltipValue} style={{ color: kleur }}>{yFmt(data[hover].slot)}</div><div className={tooltipSub}>{fmtDatumKort(data[hover].datum)}</div></HoverTip>}
   </div>
 }
 
@@ -104,8 +104,8 @@ function StackChart({ data }: { data: DagRow[] }) {
       {data.map((d, i) => i % stap === 0 || i === n - 1 ? <text key={d.datum} x={X(i)} y={H - 8} fontSize="12.5" fill="#6b7562" textAnchor="middle">{fmtDatumKort(d.datum)}</text> : null)}
     </svg>
     {hover !== null && mPos && data[hover] && <HoverTip x={mPos.x} y={mPos.y}>
-      <div className={tooltipValue}>{euro(data[hover].totaal)} <span className="text-[11px] font-normal text-[#c9d4bd]">{fmtDatumKort(data[hover].datum)}</span></div>
-      <div className={tooltipSub}>goud {euro(data[hover].goud)} · zilver {euro(data[hover].zilver)} · cash {euro(data[hover].cash)}</div>
+      <div className={tooltipValue} style={{ color: '#8fbf9a' }}>{euro(data[hover].totaal)} <span className="text-[11px] font-normal text-[#c9d4bd]">{fmtDatumKort(data[hover].datum)}</span></div>
+      <div className={tooltipSub}><span style={{ color: '#e0b45c' }}>goud {euro(data[hover].goud)}</span> · <span style={{ color: '#c3cbc4' }}>zilver {euro(data[hover].zilver)}</span> · <span style={{ color: '#a3bd8f' }}>cash {euro(data[hover].cash)}</span></div>
     </HoverTip>}
   </div>
 }

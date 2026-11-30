@@ -140,7 +140,7 @@ type Kpi = { key: string; label: string; value: string; change: string; note: st
 function App() {
   const ins = useInstellingen()
   const [page, setPage] = useState('Dashboard')
-  const [range, setRange] = useState('1J')
+  const [range] = useState('1J') // alleen voor de KPI-sparklines (slice); range-knoppen zaten bij de weggehaalde saldo-grafiek
   const [search, setSearch] = useState('')
   const [notice, setNotice] = useState('')
   const [transactions, setTransactions] = useState<Transactie[]>([])
@@ -150,8 +150,6 @@ function App() {
   const [selectedPot, setSelectedPot] = useState<string | null>(null)
   const [checked, setChecked] = useState([true, true, false, false])
   const [expanded, setExpanded] = useState<null | 'inkomen' | 'uitgaven'>(null)
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null)
-  const [mPos, setMPos] = useState<{ x: number; y: number } | null>(null)
   const cbs = useCbsInflatie()
   const now = new Date()
   const year = now.getFullYear()
@@ -172,23 +170,6 @@ function App() {
     try { cashEdelmetalen = JSON.parse(localStorage.getItem(CASH_EDELMETALEN_LS_KEY) || 'null') } catch { /* onleesbaar */ }
     const blob = new Blob([JSON.stringify({ transacties: transactions, maandtotalen, documenten, cash_edelmetalen: cashEdelmetalen }, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'wytzig-boekhouding-data.json'; a.click(); URL.revokeObjectURL(url)
-  }
-  // grafiek: echt bank saldo per maand (uit maandtotalen.json)
-  const L = 52, R = 635, T = 18, B = 184
-  const smin = saldi.length ? Math.min(...saldi) : 0
-  const smax = saldi.length ? Math.max(...saldi) : 1
-  const sspan = smax - smin || 1
-  const X = (i: number) => L + (i / (saldi.length - 1 || 1)) * (R - L)
-  const Y = (v: number) => B - ((v - smin) / sspan) * (B - T)
-  const linePath = saldi.length ? saldi.map((v, i) => `${i === 0 ? 'M' : 'L'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ') : ''
-  const areaPath = linePath ? `${linePath} L${R} ${B} L${L} ${B} Z` : ''
-  const onSaldoMove = (e: UiMouseEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = ((e.clientX - rect.left) / rect.width) * 650
-    const n = saldi.length
-    setMPos({ x: e.clientX, y: e.clientY })
-    if (n < 2) { setHoverIdx(null); return }
-    setHoverIdx(Math.max(0, Math.min(n - 1, Math.round(((x - L) / (R - L)) * (n - 1)))))
   }
   const panel = 'opus-panel rounded-2xl border border-[#e5e8e1] bg-white'
   const ntbBox = 'rounded-xl border border-dashed border-[#c9d4bd] bg-[#f6f8f1] p-5 text-sm leading-relaxed text-[#66745b]'
@@ -221,22 +202,11 @@ function App() {
         </section>)}</div>
         {expanded === 'inkomen' && <InkomenView maanden={maandtotalen} transacties={transactions} cbs={cbs} onClose={() => setExpanded(null)} />}
         {expanded === 'uitgaven' && <UitgavenView maanden={maandtotalen} transacties={transactions} onClose={() => setExpanded(null)} />}
-        <div className="mb-6 grid gap-6 xl:grid-cols-[1.65fr_1fr]">
-          <section className={`${panel} overflow-hidden p-6`}><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">Bank saldo per maand</h2>{/* (bewust niet in UI): saldi komen uit de ASN-transacties, per kalendermaand (1e t/m einde maand); hover over een punt = exact bedrag + exacte periode */}</div><div className="flex rounded-lg bg-[#f2f4ed] p-1">{Object.keys(RANGES).map(r => <button key={r} onClick={() => { setRange(r); setHoverIdx(null) }} aria-pressed={range === r} className={`min-h-9 min-w-10 rounded-md px-2 text-[12px] ${range === r ? 'bg-white font-semibold shadow-sm' : 'text-[#75816e]'}`}>{r}</button>)}</div></div>
-            <div className="mt-5 flex items-center gap-3"><span className="text-2xl font-medium tracking-tight">{euro(laatsteMaand?.saldo ?? 0)}</span><span className="rounded-md bg-[#edf3e7] px-2 py-1 text-[12px] font-medium text-[#54743d]">{laatsteMaand?.maand}</span></div>
-            <div className="relative">
-            <svg role="img" aria-label={`Bank saldo per maand, actueel ${euro(laatsteMaand?.saldo ?? 0)}`} viewBox="0 0 650 226" className="mt-3 w-full overflow-visible" onMouseMove={onSaldoMove} onMouseLeave={() => { setHoverIdx(null); setMPos(null) }}><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#b6c49c" stopOpacity=".55" /><stop offset="1" stopColor="#e6eddc" stopOpacity=".15" /></linearGradient></defs>{[0, 1, 2, 3].map(i => { const v = smin + (sspan * i) / 3; const y = Y(v); return <g key={i}><line x1={L} x2={R} y1={y} y2={y} stroke="#edf0e7" strokeDasharray="3 4" /><text x="0" y={y + 4} fontSize="12.5" fill="#6b7562">€{Math.round(v / 1000)}k</text></g> })}{saldi.length > 0 && <path d={areaPath} fill="url(#area)" />}{saldi.length > 0 && <path d={linePath} fill="none" stroke="#72885b" strokeWidth="2.7" />}{hoverIdx !== null && <line x1={X(hoverIdx)} x2={X(hoverIdx)} y1={T} y2={B} stroke="#9fb08a" strokeDasharray="3 3" />}{slice.map((m, i) => <circle key={m.maand} cx={X(i)} cy={Y(saldi[i])} r={hoverIdx === i ? 6 : 3.2} fill={hoverIdx === i ? '#2f4d40' : '#72885b'} stroke="white" strokeWidth="1.5"><title>{`${m.maand}: ${euro(saldi[i])} (${periodeGrenzen(m.jaar, m.maand_nr)})`}</title></circle>)}{slice.map((m, i) => i % Math.max(1, Math.ceil(saldi.length / 10)) === 0 || i === saldi.length - 1 ? <text key={m.maand} x={X(i)} y="214" fontSize="12.5" fill="#6b7562" textAnchor="middle">{m.maand}</text> : null)}</svg>
-            {hoverIdx !== null && mPos && slice[hoverIdx] && <HoverTip x={mPos.x} y={mPos.y}><div className={tooltipValue}>{euro(saldi[hoverIdx])}</div><div className={tooltipSub}>maand {slice[hoverIdx].maand} · {periodeGrenzen(slice[hoverIdx].jaar, slice[hoverIdx].maand_nr)}</div></HoverTip>}
-            </div>
-            <div className="mt-1 flex items-center justify-center gap-2 text-[12px] text-[#73806a]"><span className="h-2 w-2 rounded-full bg-[#7c9062]" />Bank saldo (ASN) · totaal vermogen volgt zodra potjes geladen zijn</div>
-          </section>
-          <section className={`${panel} p-6`}><div className="flex items-center justify-between"><h2 className="font-semibold">Jouw vermogensverdeling</h2><button className="flex h-9 w-9 items-center justify-center" aria-label="Alle potjes bekijken" onClick={() => navigate('Potjes')}><Icon name="arrow" size={18} /></button></div>
+        <section className={`${panel} mb-6 p-6`}><div className="flex items-center justify-between"><h2 className="font-semibold">Jouw vermogensverdeling</h2><button className="flex h-9 w-9 items-center justify-center" aria-label="Alle potjes bekijken" onClick={() => navigate('Potjes')}><Icon name="arrow" size={18} /></button></div>
             <div className={`${ntbBox} my-5`}><strong className="text-[#3c5240]">Nog te implementeren.</strong> Potjes-waardes laden we uit jaaroverzichten (T212, ASN, ABN, ABP) + marktdata (BTC, edelmetalen, koersen). Tot die koppeling tonen we hier geen fictieve bedragen.</div>
             <div className="space-y-2.5">{pots.map(p => <div key={p.name} className="flex items-center gap-2 text-[12px]"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} /><span className="flex-1 text-[#687460]">{p.name}</span><span className="font-medium text-[#8a947f]">n.t.b.</span><span className="w-12 text-right text-[#76816e]">doel {p.target}%</span></div>)}</div></section>
-        </div>
         <div className="mb-6 grid gap-6 xl:grid-cols-[1.65fr_1fr]"><section className={`${panel} p-6`}><div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Jouw potjes</h2><button onClick={() => navigate('Potjes')} className="flex min-h-11 items-center gap-2 text-sm text-[#657852]">Alle potjes <Icon name="arrow" size={16} /></button></div><div className="grid gap-x-7 gap-y-4 sm:grid-cols-2">{pots.slice(0, 4).map(p => <button key={p.name} onClick={() => { navigate('Potjes'); setSelectedPot(p.name) }} className="text-left"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eff2e9]" style={{ color: p.color }}><Icon name={p.icon} /></span><div className="flex-1"><p className="text-sm font-medium">{p.name}</p><p className="mt-0.5 text-[12px] text-[#7a8471]">doel {p.target}% · waarde n.t.b.</p></div></div></button>)}</div></section>
         <section className="rounded-2xl border border-[#dfe5d3] bg-[#edf1e4] p-6"><div className="mb-4 flex items-center gap-2 font-semibold"><Icon name="shield" size={19} />Op koers</div><p className="font-serif text-2xl leading-snug">Rust in je hoofd.<br />Grip op je toekomst.</p><p className="mt-3 text-sm leading-relaxed text-[#66745b]">Je spelregels (growth engine ≤ 5%, kwartaal-herbalancering) checken we automatisch zodra de potjes geladen zijn.</p><button onClick={() => navigate('Instellingen')} className="mt-4 flex min-h-11 items-center gap-2 text-sm font-medium text-[#4d643d]">Bekijk je spelregels <Icon name="arrow" size={16} /></button></section></div>
-        <section className={`${panel} p-6`}><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Recente transacties</h2><button onClick={() => navigate('Transacties')} className="min-h-11 text-sm text-[#637852]">Alle transacties →</button></div><TransactionList items={transactions.slice(0, 5)} /></section>
       </> : page === 'Cash & edelmetalen' ? <CashEdelmetalenPage /> :
       page === 'Potjes' ? <>
       <div className={`${ntbBox} mb-6`}><strong className="text-[#3c5240]">Waardes n.t.b.</strong> — potjes laden we uit jaaroverzichten (T212, ASN, ABN, ABP) + marktdata. Uitzondering: Cash &amp; edelmetalen heeft een eigen pagina met live metaalprijzen.</div>
@@ -313,6 +283,9 @@ function InkomenView({ maanden, transacties, cbs, onClose }: { maanden: MaandTot
   const cspan = cHi - cLo || 1
   const Yc = (v: number) => (H - B) - ((v - cLo) / cspan) * (H - B - T)
   const cbsPunten = shown.map((m, i) => { const v = cbs.data[cbsPeriode(m)]; return typeof v === 'number' ? `${cx(i).toFixed(1)},${Yc(v).toFixed(1)}` : null }).filter((p): p is string => p !== null)
+  const cbsHoverVal = hover !== null && shown[hover] ? cbs.data[cbsPeriode(shown[hover])] : undefined // CBS-waarde van het gehoverde punt, voor in de tooltip
+  const cbsKeys = Object.keys(cbs.data).sort()
+  const cbsLaatste = cbsKeys.length ? { key: cbsKeys[cbsKeys.length - 1], val: cbs.data[cbsKeys[cbsKeys.length - 1]] } : null
   const onMove = (e: UiMouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const x = ((e.clientX - rect.left) / rect.width) * W
@@ -341,11 +314,11 @@ function InkomenView({ maanden, transacties, cbs, onClose }: { maanden: MaandTot
       {hasCbs && cbsPunten.length > 1 && <polyline points={cbsPunten.join(' ')} fill="none" stroke="#c98a3d" strokeWidth="2.2" strokeDasharray="6 4" />}
       {hasCbs && shown.map((m, i) => { const v = cbs.data[cbsPeriode(m)]; return typeof v === 'number' ? <circle key={`c-${m.maand}`} cx={cx(i)} cy={Yc(v)} r="3" fill="#c98a3d"><title>{`${m.maand}: CBS inflatie ${v.toFixed(1).replace('.', ',')}% (jaarmutatie)`}</title></circle> : null })}
     </svg>
-    {hover !== null && mPos && shown[hover] && <HoverTip x={mPos.x} y={mPos.y}><div className={tooltipValue}>{euro(shown[hover].inkomsten)}</div><div className={tooltipSub}>maand {maandLabel(shown[hover], hover, n)} · {periodeGrenzen(shown[hover].jaar, shown[hover].maand_nr)}{yoy[shown[hover].maand] !== undefined ? ` · ${pctStr(yoy[shown[hover].maand])} t.o.v. 2025` : ''}</div></HoverTip>}
+    {hover !== null && mPos && shown[hover] && <HoverTip x={mPos.x} y={mPos.y}><div className={tooltipValue} style={{ color: shown[hover].jaar === 2026 ? '#8fbf6f' : '#b3c49c' }}>{euro(shown[hover].inkomsten)}</div><div className={tooltipSub}>maand {maandLabel(shown[hover], hover, n)} · {periodeGrenzen(shown[hover].jaar, shown[hover].maand_nr)}{yoy[shown[hover].maand] !== undefined ? ` · ${pctStr(yoy[shown[hover].maand])} t.o.v. 2025` : ''}</div>{typeof cbsHoverVal === 'number' && <div className={tooltipSub} style={{ color: '#e0a458' }}>CBS inflatie {cbsHoverVal.toFixed(1).replace('.', ',')}% jaarmutatie (oranje lijn)</div>}</HoverTip>}
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[12px] text-[#73806a]"><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#527a41]" />inkomen 2026</span><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#b3c49c]" />inkomen 2025</span><span className="flex items-center gap-1.5"><span className="h-[2.5px] w-5 rounded bg-[#2f4d40]" />trend: 3-maands gemiddelde</span>{hasCbs && <span className="flex items-center gap-1.5"><span className="h-0 w-5 border-t-[2.5px] border-dashed border-[#c98a3d]" />CBS inflatie (jaarmutatie, rechteras)</span>}</div>
     {maanden[0]?.periode_start === '2025-01-01' && <p className="mt-2 text-[12px] text-[#8a9179]">Let op: de CSV-export start op 2025-01-01 — januari 2025 is compleet, maar er is geen data van vóór 2025.</p>}
-    {Object.keys(yoy).length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{Object.entries(yoy).map(([maand, v]) => <span key={maand} className={`rounded px-1.5 py-1 text-[11px] font-medium ${v >= 0 ? 'bg-[#edf3e7] text-[#526d3d]' : 'bg-[#faeee7] text-[#8a4a2d]'}`}>{maand}: {pctStr(v)} t.o.v. {maand.slice(0, 2)}-25</span>)}</div>}
+    {/* yoy-chips per maand bewust niet in de UI — yoy zie je in de hover-tooltip en in de maandlijst hieronder */}
     <div className={`mt-5 grid gap-6 ${maandSel ? 'xl:grid-cols-[1fr_1.4fr]' : ''}`}>
       <div className="max-h-56 overflow-y-auto rounded-xl border border-[#edf0e7] pr-2">{(maandSel ? [...maanden].reverse().filter(m => m.maand === maandSel) : [...maanden].reverse()).map(m => <button key={m.maand} type="button" onClick={() => setMaandSel(m.maand === maandSel ? null : m.maand)} title={maandSel === m.maand ? 'Klik om de maandselectie te wissen' : `Klik om de transacties van maand ${m.maand} te tonen`} className={`flex w-full items-center justify-between border-b border-[#f1f3ea] px-3 py-2 text-left text-[13px] last:border-0 hover:bg-[#f2f4ec] ${maandSel === m.maand ? 'bg-[#eef3e4] ring-1 ring-inset ring-[#b9cba4]' : ''}`}><span className="text-[#5f6d55]">maand {m.maand} · {periodeGrenzen(m.jaar, m.maand_nr)}</span><span className="font-medium">{euro(m.inkomsten)}{yoy[m.maand] !== undefined && <span className={`ml-2 text-[11px] ${yoy[m.maand] >= 0 ? 'text-[#526d3d]' : 'text-[#8a4a2d]'}`}>{pctStr(yoy[m.maand])}</span>}</span></button>)}</div>
       {maandSel && maandSelData && <aside className="max-h-56 overflow-y-auto rounded-xl border border-[#cfe0bd] bg-[#f4f8ee]" aria-label={`Inkomstentransacties van maand ${maandSel}`}>
@@ -362,13 +335,22 @@ function InkomenView({ maanden, transacties, cbs, onClose }: { maanden: MaandTot
       </aside>}
     </div>
     <div className="mt-5 rounded-xl border border-[#e3e8d8] bg-[#f8faf3] p-4 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><strong>CBS inflatie (jaarmutatie CPI, tabel {CBS_TABLE})</strong>{cbs.lastFetch && <span className="ml-2 text-[12px] font-normal text-[#75816c]">opgehaald {new Date(cbs.lastFetch).toLocaleString('nl-NL')} · {cbs.source === 'cache' ? 'uit 24u browser-cache' : 'live'}</span>}</div>
-        <button onClick={cbs.reload} disabled={cbs.status === 'loading'} className="flex min-h-9 items-center gap-2 rounded-lg border border-[#c9d4b8] bg-white px-3 text-[13px] font-medium hover:bg-[#eef2e6] disabled:opacity-50"><Icon name="refresh" size={15} />{cbs.status === 'loading' ? 'Ophalen…' : 'CBS-data opnieuw laden'}</button>
+      {/* Fair-use/regels (bewust niet in UI): CBS kent geen harde rate-limit maar weigert queries >10.000
+          records (HTTP 500). Daarom client-side max 1 request per 60 s + 24 u localStorage-cache; bij 429/500
+          verschijnt hieronder een expliciete melding en blijft de cache zichtbaar. Bron: datasets.cbs.nl
+          OData v4, tabel 86141NED, maat M000238 (jaarmutatie CPI), categorie T001112 (alle bestedingen). */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <strong className="text-sm">CBS inflatie — jaarmutatie CPI</strong>
+            {cbsLaatste && <span className="text-[22px] font-semibold leading-none text-[#b07a3e]">{cbsLaatste.val.toFixed(1).replace('.', ',')}%</span>}
+            {cbsLaatste && <span className="text-[11px] text-[#8a9179]">maand {cbsLaatste.key}</span>}
+          </div>
+          <p className="mt-1 text-[12px] text-[#75816c]">Bron: <a className="underline hover:text-[#4d643d]" href="https://datasets.cbs.nl/#/CBS/nl/dataset/86141NED" target="_blank" rel="noreferrer">datasets.cbs.nl · tabel {CBS_TABLE}</a> · {Object.keys(cbs.data).length} maanden geladen{cbs.lastFetch ? ` · ${new Date(cbs.lastFetch).toLocaleString('nl-NL')} (${cbs.source === 'cache' ? 'cache' : 'live'})` : ''} — jaarmutatie = t.o.v. zelfde maand een jaar eerder.</p>
+        </div>
+        <button onClick={cbs.reload} disabled={cbs.status === 'loading'} className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-[#304e3e] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[#213c2d] disabled:opacity-50"><Icon name="refresh" size={16} />{cbs.status === 'loading' ? 'Ophalen…' : 'CBS-data herladen'}</button>
       </div>
-      <p className="mt-2 text-[12px] leading-relaxed text-[#6d7a63]"><strong>Hoe vaak mag je dit fetchen?</strong> CBS publiceert geen harde rate-limit, maar wel fair use: queries met meer dan 10.000 records worden geweigerd (HTTP 500). Daarom houdt deze app zelf een strikte limiet aan: <strong>maximaal 1 request per 60 seconden</strong>, plus een <strong>24-uurs cache</strong> in je browser (localStorage). Bij te veel requests (HTTP 429) of een andere fout verschijnt hieronder een expliciete melding — de laatst gecachte data blijft dan zichtbaar.</p>
       {cbs.status === 'error' && <div role="alert" className="mt-2 rounded-lg border border-[#e3c2b8] bg-[#faeee7] px-3 py-2 text-[13px] font-medium text-[#8a4a2d]">{cbs.error}</div>}
-      {cbs.status === 'ok' && <p className="mt-2 text-[12px] text-[#75816c]">Bron: datasets.cbs.nl (OData v4, CORS-vrij) · tabel {CBS_TABLE} · maat {CBS_MEASURE} (jaarmutatie CPI) · categorie {CBS_CATEGORIE} (alle bestedingen) · {Object.keys(cbs.data).length} maanden geladen · recentste: {(() => { const ks = Object.keys(cbs.data).sort(); const k = ks[ks.length - 1]; return k ? `${k}: ${cbs.data[k].toFixed(1).replace('.', ',')}%` : '—' })()}</p>}
     </div>
   </section>
 }
@@ -455,7 +437,7 @@ function UitgavenView({ maanden, transacties, onClose }: { maanden: MaandTotaal[
       {shown.map((m, i) => <circle key={`t-${m.maand}`} cx={cx(i)} cy={Y(trend[i])} r={hover === i ? 5 : 3.2} fill={hover === i ? '#6b4a26' : '#ffffff'} stroke="#6b4a26" strokeWidth="2"><title>{`trend (3-maands gemiddelde) t/m ${m.maand}: ${euro(trend[i])}`}</title></circle>)}
       {hover !== null && <line x1={cx(hover)} x2={cx(hover)} y1={T - 10} y2={H - B} stroke="#c4a06a" strokeDasharray="3 3" />}
     </svg>
-    {hover !== null && mPos && shown[hover] && <HoverTip x={mPos.x} y={mPos.y}><div className={tooltipValue}>{euro(waarden[hover])}{categorie && <span className="text-[11px] font-normal"> in {categorie}</span>}</div><div className={tooltipSub}>maand {maandLabel(shown[hover], hover, n)} · {periodeGrenzen(shown[hover].jaar, shown[hover].maand_nr)}{categorie ? ` · totaal maand: ${euro(shown[hover].uitgaven)}` : ''}</div></HoverTip>}
+    {hover !== null && mPos && shown[hover] && <HoverTip x={mPos.x} y={mPos.y}><div className={tooltipValue} style={{ color: shown[hover].maand === laatste?.maand ? '#d98a4a' : '#d9b47e' }}>{euro(waarden[hover])}{categorie && <span className="text-[11px] font-normal"> in {categorie}</span>}</div><div className={tooltipSub}>maand {maandLabel(shown[hover], hover, n)} · {periodeGrenzen(shown[hover].jaar, shown[hover].maand_nr)}{categorie ? ` · totaal maand: ${euro(shown[hover].uitgaven)}` : ''}</div></HoverTip>}
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[12px] text-[#73806a]"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#c9a06b]" />{categorie ? `uitgaven per maand — ${categorie}` : 'uitgaven per maand'}</span><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#8a5a2d]" />huidige maand ({laatste?.maand})</span><span className="inline-flex items-center gap-1.5"><span className="h-[2.5px] w-5 rounded bg-[#6b4a26]" />trend: 3-maands gemiddelde</span></div>
     <section className="mt-6" aria-label="Totalen per categorie per jaar">
