@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type MouseEvent as UiMouseEvent } from 'react'
 import { Icon } from '../lib/icons'
+import { tooltipBox, tooltipSub, tooltipValue } from '../lib/tooltip'
 import { fetchMarktSerie, kanHandmatigVerversen, type KoersData, type MarktSerie } from '../lib/marktdata'
 
 const euro = (n: number) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
@@ -59,7 +60,7 @@ function SerieChart({ titel, data, kleur, yFmt }: { titel: string; data: { datum
       {hover !== null && <line x1={X(hover)} x2={X(hover)} y1={T} y2={H - B} stroke="#9fb08a" strokeDasharray="3 3" />}
       {data.map((d, i) => i % stap === 0 || i === n - 1 ? <text key={d.datum} x={X(i)} y={H - 8} fontSize="11" fill="#7b8575" textAnchor="middle">{fmtDatumKort(d.datum)}</text> : null)}
     </svg>
-    {hover !== null && data[hover] && <div className="pointer-events-none absolute z-10 rounded-lg border border-[#d8dfc9] bg-white/95 px-3 py-2 text-center shadow-md" style={{ left: `${(X(hover) / W) * 100}%`, top: `${(Y(data[hover].slot) / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 12px))' }}><div className="whitespace-nowrap text-[13px] font-semibold text-[#2f4d40]">{yFmt(data[hover].slot)}</div><div className="whitespace-nowrap text-[11px] text-[#6d7a63]">{fmtDatumKort(data[hover].datum)}</div></div>}
+    {hover !== null && data[hover] && <div className={`${tooltipBox}`} style={{ left: `${(X(hover) / W) * 100}%`, top: `${(Y(data[hover].slot) / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 12px))' }}><div className={`${tooltipValue}`}>{yFmt(data[hover].slot)}</div><div className={`${tooltipSub}`}>{fmtDatumKort(data[hover].datum)}</div></div>}
   </div>
 }
 
@@ -98,9 +99,9 @@ function StackChart({ data }: { data: DagRow[] }) {
       {hover !== null && <line x1={X(hover)} x2={X(hover)} y1={T} y2={H - B} stroke="#9fb08a" strokeDasharray="3 3" />}
       {data.map((d, i) => i % stap === 0 || i === n - 1 ? <text key={d.datum} x={X(i)} y={H - 8} fontSize="11" fill="#7b8575" textAnchor="middle">{fmtDatumKort(d.datum)}</text> : null)}
     </svg>
-    {hover !== null && data[hover] && <div className="pointer-events-none absolute z-10 rounded-lg border border-[#d8dfc9] bg-white/95 px-3 py-2 text-center shadow-md" style={{ left: `${(X(hover) / W) * 100}%`, top: `${(Y(data[hover].totaal) / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 12px))' }}>
-      <div className="whitespace-nowrap text-[13px] font-semibold text-[#2f4d40]">{euro(data[hover].totaal)} <span className="text-[11px] font-normal text-[#6d7a63]">{fmtDatumKort(data[hover].datum)}</span></div>
-      <div className="whitespace-nowrap text-[11px] text-[#6d7a63]">goud {euro(data[hover].goud)} · zilver {euro(data[hover].zilver)} · cash {euro(data[hover].cash)}</div>
+    {hover !== null && data[hover] && <div className={`${tooltipBox}`} style={{ left: `${(X(hover) / W) * 100}%`, top: `${(Y(data[hover].totaal) / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 12px))' }}>
+      <div className={`${tooltipValue}`}>{euro(data[hover].totaal)} <span className="text-[11px] font-normal text-[#c9d4bd]">{fmtDatumKort(data[hover].datum)}</span></div>
+      <div className={`${tooltipSub}`}>goud {euro(data[hover].goud)} · zilver {euro(data[hover].zilver)} · cash {euro(data[hover].cash)}</div>
     </div>}
   </div>
 }
