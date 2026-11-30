@@ -1,4 +1,4 @@
-import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
+import { defineConfig, type HtmlTagDescriptor, type Plugin, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
@@ -11,6 +11,17 @@ import siteConfiguration from './.figma/make/site.json'
 export default defineConfig(({ mode }) => {
   // .figma/make/deploy-preview passes `--mode development` for cached-preview builds.
   const emitSourcemaps = mode === 'development'
+
+  // Marktdata-proxy: Yahoo Finance en Frankfurter sturen geen Access-Control-Allow-Origin-header,
+  // dus blokkeert de browser directe calls (CORS). Via deze same-origin proxy fetcht de Vite-server
+  // (Node, met browser-User-Agent) de data server-side; de app fetcht gewoon /api/... .
+  const browserUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+  const marktHeaders = { 'User-Agent': browserUA, Accept: 'application/json' }
+  const marktProxy: Record<string, ProxyOptions> = {
+    '/api/yahoo': { target: 'https://query1.finance.yahoo.com', changeOrigin: true, rewrite: p => p.replace(/^\/api\/yahoo/, ''), headers: marktHeaders },
+    '/api/yahoo2': { target: 'https://query2.finance.yahoo.com', changeOrigin: true, rewrite: p => p.replace(/^\/api\/yahoo2/, ''), headers: marktHeaders },
+    '/api/frankfurter': { target: 'https://api.frankfurter.app', changeOrigin: true, followRedirects: true, rewrite: p => p.replace(/^\/api\/frankfurter/, ''), headers: marktHeaders },
+  }
 
   return {
     base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : '/',
@@ -36,6 +47,7 @@ react(),
       host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
       port: parseInt(process.env.PORT || '8443'),
       strictPort: true,
+      proxy: marktProxy,
       // Tool files are separate from application source and must not trigger preview updates.
       watch: {
         ignored: ['**/.figma/**'],
@@ -44,6 +56,7 @@ react(),
     preview: {
       host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
       port: parseInt(process.env.PORT || '8443'),
+      proxy: marktProxy,
     },
   }
 })

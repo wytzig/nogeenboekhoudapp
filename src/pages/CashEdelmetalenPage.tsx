@@ -19,7 +19,7 @@ type DagRow = { datum: string; goudUsd: number; zilverUsd: number; fx: number; g
 const SERIES: MarktSerie[] = [
   { id: 'gold', naam: 'Goud (XAU/USD)', yahoo: ['GC=F'], stooq: ['xauusd'], valuta: 'USD', eenheid: 'per oz' },
   { id: 'zilver', naam: 'Zilver (XAG/USD)', yahoo: ['SI=F'], stooq: ['xagusd'], valuta: 'USD', eenheid: 'per oz' },
-  { id: 'eurusd', naam: 'EUR/USD', yahoo: ['EURUSD=X'], stooq: ['eurusd'], valuta: 'USD', eenheid: 'per EUR' },
+  { id: 'eurusd', naam: 'EUR/USD', yahoo: ['EURUSD=X'], stooq: ['eurusd'], valuta: 'USD', eenheid: 'per EUR', frankfurter: { base: 'EUR', symbol: 'USD', from: '2020-01-01' } },
 ]
 const RANGES: Record<string, number> = { '1M': 30, '3M': 91, '6M': 182, '1J': 365, '5J': 1827, 'Alles': 999999 }
 const KLEUR = { goud: '#c9973b', zilver: '#9aa39b', fx: '#5f7f4a', cash: '#7d9566', totaal: '#2f4d40' }
@@ -297,7 +297,7 @@ export default function CashEdelmetalenPage() {
       <SeriePanel id="eurusd" titel="EUR/USD" sub="Wisselkoers — hiermee worden de metaalprijzen (USD) naar EUR omgerekend" kleur={KLEUR.fx} data={fxData} yFmt={fxY} open={open.eurusd ?? false} setOpen={(id, v) => setOpen(o => ({ ...o, [id]: v }))} header={fxData.length ? fxY(fxData[fxData.length - 1].slot) : '…'} />
       <section className={`${panel} p-6`}>
         <div className="mb-2 flex items-center justify-between"><h3 className="font-semibold">Marktdata-bron</h3></div>
-        <p className="text-[12px] leading-relaxed text-[#77836b]">Yahoo Finance chart API (delayed, 5 jaar daghistory), Stooq als fallback. Regels in deze app: automatisch max. 1 request per 2 s, dagseries gecached 24 u in localStorage, handmatig verversen max. 1× per 60 s. Bij HTTP 429 verschijnt een expliciete melding.</p>
+        <p className="text-[12px] leading-relaxed text-[#77836b]">Yahoo Finance chart API (delayed, 5 jaar daghistory) via de lokale Vite-proxy (<code>/api/yahoo</code> — Yahoo stuurt geen CORS-headers, dus direct fetchen blokkeert de browser); EUR/USD heeft Frankfurter (ECB) als extra fallback en Stooq als laatste. Regels in deze app: automatisch max. 1 request per 2 s met 8 s timeout, dagseries gecached 24 u in localStorage, handmatig verversen max. 1× per 60 s. Bij HTTP 429 verschijnt een expliciete melding.</p>
         {Object.entries(series).filter(([, s]) => 'error' in s).map(([id, s]) => <div key={id} role="alert" className="mt-2 rounded-lg border border-[#e3c2b8] bg-[#faeee7] px-3 py-2 text-[12px] font-medium text-[#8a4a2d]">{id}: {(s as { error: string }).error}</div>)}
         {Object.values(series).some(s => 'source' in s && s.source === 'cache') && <p className="mt-2 text-[11px] text-[#8a9179]">Minstens één serie komt uit de 24-u cache ({Object.entries(series).filter(([, s]) => 'source' in s && s.source === 'cache').map(([id]) => id).join(', ')}).</p>}
       </section>
