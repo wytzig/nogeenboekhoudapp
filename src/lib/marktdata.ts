@@ -31,6 +31,7 @@ export type Kerngetallen = {
 // Hoe vaak mag je fetchen? (expliciet, net als bij CBS)
 export const KOERS_TTL_MS = 15 * 60_000 // koerscache: 15 minuten
 export const KERN_TTL_MS = 24 * 60 * 60_000 // kerngetallen-cache: 24 uur
+export const SERIE_TTL_MS = 24 * 60 * 60_000 // dagseries (edelmetalen/FX): cache 24 uur — dagdata verandert 1x per dag
 export const REFRESH_MIN_MS = 60_000 // handmatig verversen: max 1x per 60 seconden
 export const MIN_REQUEST_INTERVAL_MS = 2_000 // tussen losse API-requests: min 2 seconden
 
@@ -142,6 +143,83 @@ export async function fetchKoers(p: PositieNode, force = false): Promise<KoersDa
     } catch { /* volgende kandidaat */ }
   }
   throw new Error(`Geen koers gevonden voor ${p.ticker} (${p.yahoo.join(', ')}). ${errors.join(' | ')}`)
+}
+
+// ---- Dagelijkse marktseries (edelmetalen, FX) — voor Cash & edelmetalen ----
+
+export type MarktSerie = {
+  id: string // cache-sleutel, bijv. 'gold'
+  naam: string
+  yahoo: string[] // kandidaatsymbolen Yahoo chart API (bijv. 'GC=F')
+  stooq: string[] // kandidaatsymbolen Stooq CSV (bijv. 'xauusd')
+  valuta: string // valuta van de quoted prijs ('USD' per oz / per EUR)
+  eenheid: string // 'per oz' of 'per EUR'
+}
+
+/** Haal een dagserie op (5 jaar history via Yahoo chart API), Stooq als fallback. Cache: 24 u. */
+export async function fetchMarktSerie(serie: MarktSerie, force = false): Promise<KoersData> {
+  const cacheKey = `serie-${serie.id}`
+  if (!force) {
+    const cached = lsGet(cacheKey)
+    if (cached && cached.koers && Date.now() - cached.lastFetch < SERIE_TTL_MS) return { ...cached, source: 'cache' }
+  }
+  const errors: string[] = []
+  for (const sym of serie.yahoo) {
+    try {
+      const res = await throttledFetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5y&interval=1d`)
+      if (!res.ok) { errors.push(`${sym}: HTTP ${res.status}`); continue }
+      const j = await res.json()
+      const result = j?.chart?.result?.[0]
+      if (!result) { errors.push(`${sym}: leeg antwoord`); continue }
+      const meta = result.meta || {}
+      const ts: number[] = result.timestamp || []
+      const closes: (number | null)[] = result.indicators?.quote?.[0]?.close || []
+      const geschiedenis: Koerspunt[] = ts
+        .map((t, i) => ({ datum: new Date(t * 1000).toISOString().slice(0, 10), slot: closes[i] ?? 0 }))
+        .filter(pt => pt.slot > 0)
+      const koers: number | undefined = meta.regularMarketPrice ?? (geschiedenis.length ? geschiedenis[geschiedenis.length - 1].slot : undefined)
+      if (koers === undefined || isNaN(koers)) { errors.push(`${sym}: geen koers in meta`); continue }
+      const vorige: number | null = meta.previousClose ?? (geschiedenis.length > 1 ? geschiedenis[geschiedenis.length - 2].slot : null)
+      const data: KoersData = {
+        symbol: sym,
+        naam: meta.longName || meta.shortName || serie.naam,
+        valuta: meta.currency || serie.valuta,
+        koers,
+        vorigeSlot: vorige,
+        changePct: vorige ? (koers / vorige - 1) * 100 : null,
+        geschiedenis,
+        lastFetch: Date.now(),
+        source: 'live',
+      }
+      lsSet(cacheKey, data)
+      return data
+    } catch (e) {
+      errors.push(`${sym}: ${(e as Error).message}`)
+    }
+  }
+  // Fallback: Stooq (gratis dag-CSV, volledige history, geen key nodig)
+  for (const sym of serie.stooq) {
+    try {
+      const res = await throttledFetch(`https://stooq.com/q/d/l/?s=${encodeURIComponent(sym)}&i=d`)
+      if (!res.ok) continue
+      const csv = await res.text()
+      const rows = csv.trim().split('\n').slice(1)
+      const geschiedenis: Koerspunt[] = rows
+        .map(r => { const c = r.split(','); return { datum: c[0] || '', slot: parseFloat(c[4]) } })
+        .filter(pt => pt.datum && !isNaN(pt.slot) && pt.slot > 0)
+      if (!geschiedenis.length) continue
+      const koers = geschiedenis[geschiedenis.length - 1].slot
+      const vorige = geschiedenis.length > 1 ? geschiedenis[geschiedenis.length - 2].slot : null
+      const data: KoersData = {
+        symbol: sym, naam: serie.naam, valuta: serie.valuta, koers, vorigeSlot: vorige,
+        changePct: vorige ? (koers / vorige - 1) * 100 : null,
+        geschiedenis, lastFetch: Date.now(), source: 'live',
+      }
+      lsSet(cacheKey, data)
+      return data
+    } catch { /* volgende kandidaat */ }
+  }
+  throw new Error(`Geen serie gevonden voor ${serie.naam} (${[...serie.yahoo, ...serie.stooq].join(', ')}). ${errors.join(' | ')}`)
 }
 
 /** Kerngetallen (schuld, cash, revenue, winstmarge, P/E, ...) via Yahoo quoteSummary — best-effort. */
