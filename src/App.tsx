@@ -383,6 +383,8 @@ function UitgavenView({ maanden, transacties, onClose }: { maanden: MaandTotaal[
   const [openMaanden, setOpenMaanden] = useState(true)
   const [alleDicht, setAlleDicht] = useState(false)
   const [maandKey, setMaandKey] = useState(0)
+  // categorie-filter actief -> maand-overzicht automatisch inklappen, zodat de transactielijst de focus krijgt
+  useEffect(() => { setOpenMaanden(!categorie) }, [categorie])
   const shown = maanden.slice(-RANGES[range])
   const laatste = maanden[maanden.length - 1]
   // waarden per maand: het maandtotaal, of alleen de geselecteerde categorie als er gefilterd is
