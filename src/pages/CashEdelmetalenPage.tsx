@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type MouseEvent as UiMouseEvent } from 'react'
 import { Icon } from '../lib/icons'
-import { tooltipBox, tooltipSub, tooltipValue } from '../lib/tooltip'
+import { HoverTip, tooltipSub, tooltipValue } from '../lib/tooltip'
 import { fetchMarktSerie, kanHandmatigVerversen, type KoersData, type MarktSerie } from '../lib/marktdata'
 
 const euro = (n: number) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
@@ -36,6 +36,7 @@ function Spark({ punten, kleur, width = 90, height = 28 }: { punten: number[]; k
 // ---- interactieve lijngrafiek met hover-crosshair + tooltip ----
 function SerieChart({ titel, data, kleur, yFmt }: { titel: string; data: { datum: string; slot: number }[]; kleur: string; yFmt: (v: number) => string }) {
   const [hover, setHover] = useState<number | null>(null)
+  const [mPos, setMPos] = useState<{ x: number; y: number } | null>(null)
   const W = 1200, H = 300, L = 78, R = 18, T = 18, B = 34
   const n = Math.max(data.length, 1)
   if (data.length < 2) return <p className="py-6 text-sm text-[#77836b]">Niet genoeg history.</p>
@@ -48,25 +49,27 @@ function SerieChart({ titel, data, kleur, yFmt }: { titel: string; data: { datum
   const onMove = (e: UiMouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const x = ((e.clientX - rect.left) / rect.width) * W
+    setMPos({ x: e.clientX, y: e.clientY })
     setHover(Math.max(0, Math.min(n - 1, Math.round((x - L) / (W - L - R) * (n - 1)))))
   }
   const stap = Math.max(1, Math.ceil(n / 12))
   return <div className="relative overflow-x-auto">
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[700px]" role="img" aria-label={titel} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
-      {[0, 1, 2, 3, 4].map(i => { const v = lo + ((hi - lo) * i) / 4; const y = Y(v); return <g key={i}><line x1={L} x2={W - R} y1={y} y2={y} stroke="#edf0e7" strokeDasharray="3 4" /><text x={L - 8} y={y + 4} fontSize="11" fill="#7b8575" textAnchor="end">{yFmt(v)}</text></g> })}
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[700px]" role="img" aria-label={titel} onMouseMove={onMove} onMouseLeave={() => { setHover(null); setMPos(null) }}>
+      {[0, 1, 2, 3, 4].map(i => { const v = lo + ((hi - lo) * i) / 4; const y = Y(v); return <g key={i}><line x1={L} x2={W - R} y1={y} y2={y} stroke="#edf0e7" strokeDasharray="3 4" /><text x={L - 8} y={y + 4} fontSize="12.5" fill="#6b7562" textAnchor="end">{yFmt(v)}</text></g> })}
       <path d={`${path} L${X(n - 1)} ${H - B} L${X(0)} ${H - B} Z`} fill={kleur} opacity="0.12" />
       <path d={path} fill="none" stroke={kleur} strokeWidth="2.4" />
       {data.map((d, i) => <circle key={d.datum} cx={X(i)} cy={Y(d.slot)} r={hover === i ? 5 : 0} fill={kleur}><title>{`${d.datum}: ${yFmt(d.slot)}`}</title></circle>)}
       {hover !== null && <line x1={X(hover)} x2={X(hover)} y1={T} y2={H - B} stroke="#9fb08a" strokeDasharray="3 3" />}
-      {data.map((d, i) => i % stap === 0 || i === n - 1 ? <text key={d.datum} x={X(i)} y={H - 8} fontSize="11" fill="#7b8575" textAnchor="middle">{fmtDatumKort(d.datum)}</text> : null)}
+      {data.map((d, i) => i % stap === 0 || i === n - 1 ? <text key={d.datum} x={X(i)} y={H - 8} fontSize="12.5" fill="#6b7562" textAnchor="middle">{fmtDatumKort(d.datum)}</text> : null)}
     </svg>
-    {hover !== null && data[hover] && <div className={`${tooltipBox}`} style={{ left: `${(X(hover) / W) * 100}%`, top: `${(Y(data[hover].slot) / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 12px))' }}><div className={`${tooltipValue}`}>{yFmt(data[hover].slot)}</div><div className={`${tooltipSub}`}>{fmtDatumKort(data[hover].datum)}</div></div>}
+    {hover !== null && mPos && data[hover] && <HoverTip x={mPos.x} y={mPos.y}><div className={tooltipValue}>{yFmt(data[hover].slot)}</div><div className={tooltipSub}>{fmtDatumKort(data[hover].datum)}</div></HoverTip>}
   </div>
 }
 
 // ---- gestapelde area-grafiek: waarde over tijd per component (cash / zilver / goud) ----
 function StackChart({ data }: { data: DagRow[] }) {
   const [hover, setHover] = useState<number | null>(null)
+  const [mPos, setMPos] = useState<{ x: number; y: number } | null>(null)
   const W = 1200, H = 360, L = 78, R = 18, T = 18, B = 34
   const n = Math.max(data.length, 1)
   if (data.length < 2) return <p className="py-6 text-sm text-[#77836b]">Niet genoeg history.</p>
@@ -85,24 +88,25 @@ function StackChart({ data }: { data: DagRow[] }) {
   const onMove = (e: UiMouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const x = ((e.clientX - rect.left) / rect.width) * W
+    setMPos({ x: e.clientX, y: e.clientY })
     setHover(Math.max(0, Math.min(n - 1, Math.round((x - L) / (W - L - R) * (n - 1)))))
   }
   const stap = Math.max(1, Math.ceil(n / 12))
   return <div className="relative overflow-x-auto">
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[700px]" role="img" aria-label="Waarde van cash & edelmetalen over tijd, per component gestapeld" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
-      {[0, 1, 2, 3, 4].map(i => { const v = (yTop * i) / 4; const y = Y(v); return <g key={i}><line x1={L} x2={W - R} y1={y} y2={y} stroke={i === 0 ? '#dde3d0' : '#edf0e7'} strokeDasharray={i === 0 ? undefined : '3 4'} /><text x={L - 8} y={y + 4} fontSize="11" fill="#7b8575" textAnchor="end">{kEur(v)}</text></g> })}
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[700px]" role="img" aria-label="Waarde van cash & edelmetalen over tijd, per component gestapeld" onMouseMove={onMove} onMouseLeave={() => { setHover(null); setMPos(null) }}>
+      {[0, 1, 2, 3, 4].map(i => { const v = (yTop * i) / 4; const y = Y(v); return <g key={i}><line x1={L} x2={W - R} y1={y} y2={y} stroke={i === 0 ? '#dde3d0' : '#edf0e7'} strokeDasharray={i === 0 ? undefined : '3 4'} /><text x={L - 8} y={y + 4} fontSize="12.5" fill="#6b7562" textAnchor="end">{kEur(v)}</text></g> })}
       <path d={band(topGoud, topZilver)} fill={KLEUR.goud} opacity="0.75" />
       <path d={band(topZilver, topCash)} fill={KLEUR.zilver} opacity="0.75" />
       <path d={band(topCash, base)} fill={KLEUR.cash} opacity="0.75" />
       <path d={totalPath} fill="none" stroke={KLEUR.totaal} strokeWidth="2.4" />
       {data.map((d, i) => <circle key={d.datum} cx={X(i)} cy={Y(d.totaal)} r={hover === i ? 5 : 0} fill={KLEUR.totaal}><title>{`${d.datum}: totaal ${euro(d.totaal)} (goud ${euro(d.goud)}, zilver ${euro(d.zilver)}, cash ${euro(d.cash)})`}</title></circle>)}
       {hover !== null && <line x1={X(hover)} x2={X(hover)} y1={T} y2={H - B} stroke="#9fb08a" strokeDasharray="3 3" />}
-      {data.map((d, i) => i % stap === 0 || i === n - 1 ? <text key={d.datum} x={X(i)} y={H - 8} fontSize="11" fill="#7b8575" textAnchor="middle">{fmtDatumKort(d.datum)}</text> : null)}
+      {data.map((d, i) => i % stap === 0 || i === n - 1 ? <text key={d.datum} x={X(i)} y={H - 8} fontSize="12.5" fill="#6b7562" textAnchor="middle">{fmtDatumKort(d.datum)}</text> : null)}
     </svg>
-    {hover !== null && data[hover] && <div className={`${tooltipBox}`} style={{ left: `${(X(hover) / W) * 100}%`, top: `${(Y(data[hover].totaal) / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 12px))' }}>
-      <div className={`${tooltipValue}`}>{euro(data[hover].totaal)} <span className="text-[11px] font-normal text-[#c9d4bd]">{fmtDatumKort(data[hover].datum)}</span></div>
-      <div className={`${tooltipSub}`}>goud {euro(data[hover].goud)} · zilver {euro(data[hover].zilver)} · cash {euro(data[hover].cash)}</div>
-    </div>}
+    {hover !== null && mPos && data[hover] && <HoverTip x={mPos.x} y={mPos.y}>
+      <div className={tooltipValue}>{euro(data[hover].totaal)} <span className="text-[11px] font-normal text-[#c9d4bd]">{fmtDatumKort(data[hover].datum)}</span></div>
+      <div className={tooltipSub}>goud {euro(data[hover].goud)} · zilver {euro(data[hover].zilver)} · cash {euro(data[hover].cash)}</div>
+    </HoverTip>}
   </div>
 }
 

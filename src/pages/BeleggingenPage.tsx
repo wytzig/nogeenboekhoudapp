@@ -45,7 +45,7 @@ function Donut({ delen }: { delen: { label: string; waarde: number; kleur: strin
       return <path key={d.label} d={dAttr} fill={d.kleur}><title>{`${d.label}: ${euro(d.waarde)} (${(frac * 100).toFixed(1).replace('.', ',')}%)`}</title></path>
     })}
     <text x={cx} y={cy - 3} textAnchor="middle" fontSize="12.5" fontWeight="600" fill="#2f4d40">{euro(totaal)}</text>
-    <text x={cx} y={cy + 12} textAnchor="middle" fontSize="9" fill="#7b8575">totaal</text>
+    <text x={cx} y={cy + 12} textAnchor="middle" fontSize="9" fill="#6b7562">totaal</text>
   </svg>
 }
 
@@ -69,10 +69,10 @@ function Koersgrafiek({ k }: { k: KoersData }) {
   const path = vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ')
   const labels = [0, Math.floor(n / 2), n - 1]
   return <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Koersgrafiek ${k.symbol}`}>
-    {[0, 1, 2].map(i => { const v = min + (span * i) / 2; const y = Y(v); return <g key={i}><line x1={L} x2={W - R} y1={y} y2={y} stroke="#edf0e7" strokeDasharray="3 4" /><text x={L - 6} y={y + 4} fontSize="10" fill="#7b8575" textAnchor="end">{v.toFixed(2)}</text></g> })}
+    {[0, 1, 2].map(i => { const v = min + (span * i) / 2; const y = Y(v); return <g key={i}><line x1={L} x2={W - R} y1={y} y2={y} stroke="#edf0e7" strokeDasharray="3 4" /><text x={L - 6} y={y + 4} fontSize="12" fill="#6b7562" textAnchor="end">{v.toFixed(2)}</text></g> })}
     <path d={`${path} L${X(n - 1)} ${H - B} L${X(0)} ${H - B} Z`} fill="#b6c49c" opacity="0.25" />
     <path d={path} fill="none" stroke="#5f7f4a" strokeWidth="2.2" />
-    {labels.map(i => <text key={i} x={X(i)} y={H - 8} fontSize="10" fill="#7b8575" textAnchor="middle">{k.geschiedenis[i].datum}</text>)}
+    {labels.map(i => <text key={i} x={X(i)} y={H - 8} fontSize="12" fill="#6b7562" textAnchor="middle">{k.geschiedenis[i].datum}</text>)}
   </svg>
 }
 
