@@ -6,7 +6,7 @@ import { useInstellingen, InstellingenPage } from './instellingen/Instellingen'
 const euro = (n: number) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
 const pctStr = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1).replace('.', ',')}%`
 
-type Transactie = { name: string; category: string; account: string; date: string; value: number; icon: string; internal?: boolean }
+type Transactie = { name: string; category: string; account: string; date: string; datum?: string; value: number; icon: string; internal?: boolean }
 type MaandTotaal = { maand: string; jaar: number; maand_nr: number; inkomsten: number; uitgaven: number; saldo: number; periode_start?: string; periode_eind?: string; inkomsten_per_categorie?: Record<string, number>; uitgaven_per_categorie?: Record<string, number> }
 type DocumentItem = { name: string; source: string; type: string; path: string; size: number }
 
@@ -109,10 +109,10 @@ function useCbsInflatie(): CbsState & { reload: () => void } {
 }
 
 function periodeGrenzen(jaar: number, maand: number) {
-  const py = maand === 1 ? jaar - 1 : jaar
-  const pm = maand === 1 ? 12 : maand - 1
-  const f = (y: number, m: number, d: number) => new Date(y, m - 1, d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
-  return `${f(py, pm, 24)} t/m ${f(jaar, maand, 23)}`
+  // kalendermaand: 1e t/m laatste dag van de maand
+  const dagen = new Date(jaar, maand, 0).getDate()
+  const f = (d: number) => new Date(jaar, maand - 1, d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
+  return `${f(1)} t/m ${f(dagen)}`
 }
 
 const MAAND_KORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
@@ -214,9 +214,9 @@ function App() {
           <div className="mt-3 text-[12px]"><span className="mr-2 rounded bg-[#edf3e7] px-1.5 py-1 font-medium text-[#526d3d]">↗ {k.change}</span><span className="text-[#73806b]">{k.note}</span></div>
         </section>)}</div>
         {expanded === 'inkomen' && <InkomenView maanden={maandtotalen} cbs={cbs} onClose={() => setExpanded(null)} />}
-        {expanded === 'uitgaven' && <UitgavenView maanden={maandtotalen} onClose={() => setExpanded(null)} />}
+        {expanded === 'uitgaven' && <UitgavenView maanden={maandtotalen} transacties={transactions} onClose={() => setExpanded(null)} />}
         <div className="mb-6 grid gap-6 xl:grid-cols-[1.65fr_1fr]">
-          <section className={`${panel} overflow-hidden p-6`}><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">Bank saldo per maand</h2><p className="mt-1 text-sm text-[#73806c]">Echte saldi uit je ASN-transacties, per financiële maand (24e t/m 23e). Beweeg over een punt voor het exacte bedrag en de exacte periode.</p></div><div className="flex rounded-lg bg-[#f2f4ed] p-1">{Object.keys(RANGES).map(r => <button key={r} onClick={() => { setRange(r); setHoverIdx(null) }} aria-pressed={range === r} className={`min-h-9 min-w-10 rounded-md px-2 text-[12px] ${range === r ? 'bg-white font-semibold shadow-sm' : 'text-[#75816e]'}`}>{r}</button>)}</div></div>
+          <section className={`${panel} overflow-hidden p-6`}><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">Bank saldo per maand</h2><p className="mt-1 text-sm text-[#73806c]">Echte saldi uit je ASN-transacties, per kalendermaand (1e t/m einde van de maand). Beweeg over een punt voor het exacte bedrag en de exacte periode.</p></div><div className="flex rounded-lg bg-[#f2f4ed] p-1">{Object.keys(RANGES).map(r => <button key={r} onClick={() => { setRange(r); setHoverIdx(null) }} aria-pressed={range === r} className={`min-h-9 min-w-10 rounded-md px-2 text-[12px] ${range === r ? 'bg-white font-semibold shadow-sm' : 'text-[#75816e]'}`}>{r}</button>)}</div></div>
             <div className="mt-5 flex items-center gap-3"><span className="text-2xl font-medium tracking-tight">{euro(laatsteMaand?.saldo ?? 0)}</span><span className="rounded-md bg-[#edf3e7] px-2 py-1 text-[12px] font-medium text-[#54743d]">{laatsteMaand?.maand}</span></div>
             <div className="relative">
             <svg role="img" aria-label={`Bank saldo per maand, actueel ${euro(laatsteMaand?.saldo ?? 0)}`} viewBox="0 0 650 226" className="mt-3 w-full overflow-visible" onMouseMove={onSaldoMove} onMouseLeave={() => setHoverIdx(null)}><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#b6c49c" stopOpacity=".55" /><stop offset="1" stopColor="#e6eddc" stopOpacity=".15" /></linearGradient></defs>{[0, 1, 2, 3].map(i => { const v = smin + (sspan * i) / 3; const y = Y(v); return <g key={i}><line x1={L} x2={R} y1={y} y2={y} stroke="#edf0e7" strokeDasharray="3 4" /><text x="0" y={y + 4} fontSize="11" fill="#7b8575">€{Math.round(v / 1000)}k</text></g> })}{saldi.length > 0 && <path d={areaPath} fill="url(#area)" />}{saldi.length > 0 && <path d={linePath} fill="none" stroke="#72885b" strokeWidth="2.7" />}{hoverIdx !== null && <line x1={X(hoverIdx)} x2={X(hoverIdx)} y1={T} y2={B} stroke="#9fb08a" strokeDasharray="3 3" />}{slice.map((m, i) => <circle key={m.maand} cx={X(i)} cy={Y(saldi[i])} r={hoverIdx === i ? 6 : 3.2} fill={hoverIdx === i ? '#2f4d40' : '#72885b'} stroke="white" strokeWidth="1.5"><title>{`${m.maand}: ${euro(saldi[i])} (${periodeGrenzen(m.jaar, m.maand_nr)})`}</title></circle>)}{slice.map((m, i) => <text key={m.maand} x={X(i)} y="214" fontSize="11" fill="#7b8575" textAnchor="middle">{m.maand}</text>)}</svg>
@@ -309,7 +309,7 @@ function InkomenView({ maanden, cbs, onClose }: { maanden: MaandTotaal[]; cbs: R
   const panel = 'opus-panel rounded-2xl border border-[#e5e8e1] bg-white'
   return <section className={`${panel} mb-6 p-6`} aria-label="Inkomen in detail">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="font-serif text-2xl">Inkomen in detail</h2><p className="mt-1 text-sm text-[#73806c]">Echt inkomen per financiële maand (24e t/m 23e), uit je ASN-transacties. {maanden.length > 0 && <>Data loopt van maand {maanden[0].maand} t/m {laatste?.maand} — oudere maanden volgen zodra de historische transactie-PDF's zijn omgezet.</>}</p></div>
+      <div><h2 className="font-serif text-2xl">Inkomen in detail</h2><p className="mt-1 text-sm text-[#73806c]">Echt inkomen per kalendermaand (1e t/m einde van de maand), uit je ASN-transacties. {maanden.length > 0 && <>Data loopt van maand {maanden[0].maand} t/m {laatste?.maand} — oudere maanden volgen zodra de historische transactie-PDF's zijn omgezet.</>}</p></div>
       <div className="flex items-center gap-2"><button onClick={() => setToonAlles(!toonAlles)} className="min-h-9 rounded-lg border border-[#ccd6bd] bg-white px-3 text-[13px] font-medium hover:bg-[#eef2e6]">{toonAlles ? 'Toon laatste 12 maanden' : `Toon alles (${maanden.length} maanden)`}</button><button onClick={onClose} aria-label="Sluit inkomensweergave" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#ccd6bd] hover:bg-[#eef2e6]"><Icon name="close" size={16} /></button></div>
     </div>
     <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -331,7 +331,7 @@ function InkomenView({ maanden, cbs, onClose }: { maanden: MaandTotaal[]; cbs: R
     {hover !== null && shown[hover] && <div className="pointer-events-none absolute z-10 rounded-lg border border-[#d8dfc9] bg-white/95 px-3 py-2 text-center shadow-md" style={{ left: `${(cx(hover) / W) * 100}%`, top: `${(Y(shown[hover].inkomsten) / H) * 100}%`, transform: 'translate(-50%, calc(-100% - 12px))' }}><div className="whitespace-nowrap text-[13px] font-semibold text-[#2f4d40]">{euro(shown[hover].inkomsten)}</div><div className="whitespace-nowrap text-[11px] text-[#6d7a63]">maand {maandLabel(shown[hover], hover, n)} · {periodeGrenzen(shown[hover].jaar, shown[hover].maand_nr)}{yoy[shown[hover].maand] !== undefined ? ` · ${pctStr(yoy[shown[hover].maand])} t.o.v. 2025` : ''}</div></div>}
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[12px] text-[#73806a]"><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#527a41]" />inkomen 2026</span><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#b3c49c]" />inkomen 2025</span><span className="flex items-center gap-1.5"><span className="h-[2.5px] w-5 rounded bg-[#2f4d40]" />trend: 3-maands gemiddelde</span>{hasCbs && <span className="flex items-center gap-1.5"><span className="h-0 w-5 border-t-[2.5px] border-dashed border-[#c98a3d]" />CBS inflatie (jaarmutatie, rechteras)</span>}</div>
-    {maanden[0]?.periode_start === '2025-01-01' && <p className="mt-2 text-[12px] text-[#8a9179]">Let op: de CSV-export start op 2025-01-01, dus financiële maand 01-25 (24 dec t/m 23 jan) is incompleet — alleen 1 t/m 23 jan zit in de data.</p>}
+    {maanden[0]?.periode_start === '2025-01-01' && <p className="mt-2 text-[12px] text-[#8a9179]">Let op: de CSV-export start op 2025-01-01 — januari 2025 is compleet, maar er is geen data van vóór 2025.</p>}
     {Object.keys(yoy).length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{Object.entries(yoy).map(([maand, v]) => <span key={maand} className={`rounded px-1.5 py-1 text-[11px] font-medium ${v >= 0 ? 'bg-[#edf3e7] text-[#526d3d]' : 'bg-[#faeee7] text-[#8a4a2d]'}`}>{maand}: {pctStr(v)} t.o.v. {maand.slice(0, 2)}-25</span>)}</div>}
     <div className="mt-5 max-h-56 overflow-y-auto rounded-xl border border-[#edf0e7] pr-2">{[...maanden].reverse().map(m => <div key={m.maand} className="flex items-center justify-between border-b border-[#f1f3ea] px-3 py-2 text-[13px] last:border-0"><span className="text-[#5f6d55]">maand {m.maand} · {periodeGrenzen(m.jaar, m.maand_nr)}</span><span className="font-medium">{euro(m.inkomsten)}{yoy[m.maand] !== undefined && <span className={`ml-2 text-[11px] ${yoy[m.maand] >= 0 ? 'text-[#526d3d]' : 'text-[#8a4a2d]'}`}>{pctStr(yoy[m.maand])}</span>}</span></div>)}</div>
     <div className="mt-5 rounded-xl border border-[#e3e8d8] bg-[#f8faf3] p-4 text-sm">
@@ -346,10 +346,11 @@ function InkomenView({ maanden, cbs, onClose }: { maanden: MaandTotaal[]; cbs: R
   </section>
 }
 
-function UitgavenView({ maanden, onClose }: { maanden: MaandTotaal[]; onClose: () => void }) {
+function UitgavenView({ maanden, transacties, onClose }: { maanden: MaandTotaal[]; transacties: Transactie[]; onClose: () => void }) {
   const [range, setRange] = useState('1J')
   const [hover, setHover] = useState<number | null>(null)
   const [categorie, setCategorie] = useState<string | null>(null)
+  const [maandSel, setMaandSel] = useState<string | null>(null)
   const shown = maanden.slice(-RANGES[range])
   const laatste = maanden[maanden.length - 1]
   // waarden per maand: het maandtotaal, of alleen de geselecteerde categorie als er gefilterd is
@@ -374,15 +375,28 @@ function UitgavenView({ maanden, onClose }: { maanden: MaandTotaal[]; onClose: (
   }
   const panel = 'opus-panel rounded-2xl border border-[#e5e8e1] bg-white'
   const maandRij = [...maanden].reverse()
-  // Totalen per categorie: 2026 t/m zelfde maand als 2025 (appels-met-appels) + volledig jaar 2025 + YoY %
-  const cmpNrU = Math.max(1, (laatste?.maand_nr ?? 12) - 1)
-  const perCat = (jaar: number, tmb?: number) => {
+  // Totalen per categorie, geteld vanaf de transactielijst op kalenderbasis:
+  // 2026 = 1 jan t/m de laatste transactiedatum; voor de Δ% 2025 t/m dezelfde datum; plus volledig jaar 2025
+  const txUit = transacties.filter(t => t.value < 0)
+  const lastDatum = txUit.reduce((m, t) => (t.datum ?? '') > m ? (t.datum ?? '') : m, '')
+  const thisYear = Number(lastDatum.slice(0, 4)) || new Date().getFullYear()
+  const prevYear = thisYear - 1
+  const perCatTx = (from: string, to: string) => {
     const acc: Record<string, number> = {}
-    for (const m of maanden.filter(m => m.jaar === jaar && (tmb === undefined || m.maand_nr <= tmb))) for (const [c, v] of Object.entries(m.uitgaven_per_categorie || {})) acc[c] = (acc[c] ?? 0) + v
+    for (const t of txUit) { const d = t.datum ?? ''; if (d >= from && d <= to) acc[t.category] = (acc[t.category] ?? 0) + Math.abs(t.value) }
     return acc
   }
-  const cat25 = perCat(2025), cat26 = perCat(2026), cat25tm = perCat(2025, cmpNrU), cat26tm = perCat(2026, cmpNrU)
-  const catRows = Object.keys({ ...cat25, ...cat26 })
+  const cat26tm = perCatTx(`${thisYear}-01-01`, lastDatum)
+  const cat25tm = perCatTx(`${prevYear}-01-01`, `${prevYear}-${lastDatum.slice(5)}`)
+  const cat25 = perCatTx(`${prevYear}-01-01`, `${prevYear}-12-31`)
+  // datumlabels direct uit de ISO-string opgebouwd (geen Date/timezone-afhankelijkheid)
+  const fmtKort = (iso: string) => { const [, m, d] = iso.split('-'); return `${Number(d)} ${MAAND_KORT[Number(m) - 1]}` }
+  const fmtLang = (iso: string) => { const [y, m, d] = iso.split('-'); return `${Number(d)} ${MAAND_KORT[Number(m) - 1]} ${y}` }
+  const ld26 = lastDatum ? fmtLang(lastDatum) : '—'
+  const ld25 = lastDatum ? fmtLang(`${prevYear}-${lastDatum.slice(5)}`) : '—'
+  const ld26k = lastDatum ? fmtKort(lastDatum) : '—'
+  const ld25k = lastDatum ? fmtKort(`${prevYear}-${lastDatum.slice(5)}`) : '—'
+  const catRows = Object.keys({ ...cat25, ...cat26tm })
     .map(c => ({ c, t26tm: cat26tm[c] ?? 0, t25tm: cat25tm[c] ?? 0, t25: cat25[c] ?? 0 }))
     .map(r => ({ ...r, yoy: r.t25tm > 0 ? (r.t26tm / r.t25tm - 1) * 100 : null }))
     .sort((a, b) => (b.t26tm + b.t25tm) - (a.t26tm + a.t25tm))
@@ -391,15 +405,19 @@ function UitgavenView({ maanden, onClose }: { maanden: MaandTotaal[]; onClose: (
   const tot25tm = catRows.reduce((a, r) => a + r.t25tm, 0)
   const tot25 = catRows.reduce((a, r) => a + r.t25, 0)
   const totYoy = tot25tm > 0 ? (tot26tm / tot25tm - 1) * 100 : null
+  // transacties van de geselecteerde categorie (en maand als die geselecteerd is), nieuwste eerst — voor de lijst rechtsonder
+  const maandSelData = maandSel ? maanden.find(m => m.maand === maandSel) ?? null : null
+  const maandSelTot = maandSelData?.uitgaven ?? 0
+  const catTx = categorie ? transacties.filter(t => t.category === categorie && t.value < 0 && (!maandSelData || ((t.datum ?? '') >= (maandSelData.periode_start ?? '') && (t.datum ?? '') <= (maandSelData.periode_eind ?? '')))).sort((a, b) => String(b.datum ?? b.date).localeCompare(String(a.datum ?? a.date))) : []
   return <section className={`${panel} mb-6 p-6`} aria-label="Uitgaven in detail">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="font-serif text-2xl">Uitgaven in detail{categorie && <span className="text-[#8a5a2d]"> — {categorie}</span>}</h2><p className="mt-1 text-sm text-[#73806c]">Echte uitgaven per financiële maand (24e t/m 23e) en per categorie per maand — klik een maand open voor de verdeling. {categorie && <span className="font-medium text-[#8a5a2d]">De grafiek hierboven toont alleen categorie “{categorie}”.</span>}</p></div>
-      <div className="flex items-center gap-2">{categorie && <button onClick={() => { setCategorie(null); setHover(null) }} className="min-h-9 rounded-lg border border-[#e0cfa8] bg-[#faf3e6] px-3 text-[13px] font-medium text-[#8a5a2d] hover:bg-[#f3ead9]">← Alle uitgaven</button>}<div className="flex rounded-lg bg-[#f2f4ed] p-1">{Object.keys(RANGES).map(r => <button key={r} onClick={() => { setRange(r); setHover(null) }} aria-pressed={range === r} className={`min-h-9 min-w-10 rounded-md px-2.5 text-[12px] ${range === r ? 'bg-white font-semibold shadow-sm' : 'text-[#75816e]'}`}>{r}</button>)}</div><button onClick={onClose} aria-label="Sluit uitgavenweergave" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#ccd6bd] hover:bg-[#eef2e6]"><Icon name="close" size={16} /></button></div>
+      <div><h2 className="font-serif text-2xl">Uitgaven in detail{categorie && <span className="text-[#8a5a2d]"> — {categorie}</span>}{maandSel && <span className="text-[#5f6d55]"> · maand {maandSel}</span>}</h2><p className="mt-1 text-sm text-[#73806c]">Echte uitgaven per kalendermaand (1e t/m einde van de maand) en per categorie per maand — klik een maand open voor de verdeling. {categorie && <span className="font-medium text-[#8a5a2d]">De grafiek hierboven toont alleen categorie “{categorie}”.</span>}</p></div>
+      <div className="flex items-center gap-2">{maandSel && <button onClick={() => setMaandSel(null)} className="flex min-h-9 items-center gap-1.5 rounded-lg border border-[#c9d4bd] bg-white px-3 text-[13px] font-medium hover:bg-[#eef2e6]">maand {maandSel} <Icon name="close" size={12} /></button>}{categorie && <button onClick={() => { setCategorie(null); setHover(null) }} className="min-h-9 rounded-lg border border-[#e0cfa8] bg-[#faf3e6] px-3 text-[13px] font-medium text-[#8a5a2d] hover:bg-[#f3ead9]">← Alle uitgaven</button>}<div className="flex rounded-lg bg-[#f2f4ed] p-1">{Object.keys(RANGES).map(r => <button key={r} onClick={() => { setRange(r); setHover(null) }} aria-pressed={range === r} className={`min-h-9 min-w-10 rounded-md px-2.5 text-[12px] ${range === r ? 'bg-white font-semibold shadow-sm' : 'text-[#75816e]'}`}>{r}</button>)}</div><button onClick={onClose} aria-label="Sluit uitgavenweergave" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#ccd6bd] hover:bg-[#eef2e6]"><Icon name="close" size={16} /></button></div>
     </div>
     <div className="relative overflow-x-auto">
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[760px]" role="img" aria-label={categorie ? `Uitgaven per maand — categorie ${categorie}: balken met trendlijn; beweeg eroverheen voor het exacte bedrag` : 'Uitgaven per maand: balken per maand met trendlijn; beweeg eroverheen voor het exacte bedrag'} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
       {[0, 1, 2, 3, 4].map(i => { const v = (yTop * i) / 4; const y = Y(v); return <g key={i}><line x1={L} x2={R} y1={y} y2={y} stroke={i === 0 ? '#dde3d0' : '#edf0e7'} strokeDasharray={i === 0 ? undefined : '3 4'} /><text x={L - 10} y={y + 4} fontSize="11.5" fill="#7b8575" textAnchor="end">{kEur(v)}</text></g> })}
-      {shown.map((m, i) => { const actueel = m.maand === laatste?.maand; const w = waarden[i]; return <g key={m.maand}><rect x={cx(i) - bw / 2} y={Y(w)} width={bw} height={Math.max((H - B) - Y(w), w > 0 ? 1 : 0)} rx="5" fill={actueel ? (hover === i ? '#6f451f' : '#8a5a2d') : (hover === i ? '#b28a52' : '#c9a06b')}><title>{`${m.maand} (${periodeGrenzen(m.jaar, m.maand_nr)}): ${categorie ? `${euro(w)} aan “${categorie}” (totaal maand: ${euro(m.uitgaven)})` : euro(m.uitgaven)}`}</title></rect>{toonWaarde && w > 0 && <text x={cx(i)} y={Y(w) - 7} fontSize="10.5" fill="#7a6a4d" textAnchor="middle">{euro(w)}</text>}{toonLabel(i) && <text x={cx(i)} y={H - 14} fontSize="11.5" fill="#7b8575" textAnchor="middle">{maandLabel(m, i, n)}</text>}</g> })}
+      {shown.map((m, i) => { const actueel = m.maand === laatste?.maand; const w = waarden[i]; const sel = maandSel === m.maand; return <g key={m.maand} className="cursor-pointer" onClick={() => { setMaandSel(sel ? null : m.maand); setHover(null) }}><rect x={cx(i) - bw / 2} y={Y(w)} width={bw} height={Math.max((H - B) - Y(w), w > 0 ? 1 : 0)} rx="5" fill={actueel ? (hover === i ? '#6f451f' : '#8a5a2d') : (hover === i ? '#b28a52' : '#c9a06b')} stroke={sel ? '#2f4d40' : undefined} strokeWidth={sel ? 2.5 : undefined}><title>{`${m.maand} (${periodeGrenzen(m.jaar, m.maand_nr)}): ${categorie ? `${euro(w)} aan “${categorie}” (totaal maand: ${euro(m.uitgaven)})` : euro(m.uitgaven)} — klik om de categorieën van deze maand te tonen`}</title></rect>{toonWaarde && w > 0 && <text x={cx(i)} y={Y(w) - 7} fontSize="10.5" fill="#7a6a4d" textAnchor="middle">{euro(w)}</text>}{toonLabel(i) && <text x={cx(i)} y={H - 14} fontSize="11.5" fill="#7b8575" textAnchor="middle">{maandLabel(m, i, n)}</text>}</g> })}
       {shown.length > 0 && <path d={trendPath} fill="none" stroke="#6b4a26" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
       {shown.map((m, i) => <circle key={`t-${m.maand}`} cx={cx(i)} cy={Y(trend[i])} r={hover === i ? 5 : 3.2} fill={hover === i ? '#6b4a26' : '#ffffff'} stroke="#6b4a26" strokeWidth="2"><title>{`trend (3-maands gemiddelde) t/m ${m.maand}: ${euro(trend[i])}`}</title></circle>)}
       {hover !== null && <line x1={cx(hover)} x2={cx(hover)} y1={T - 10} y2={H - B} stroke="#c4a06a" strokeDasharray="3 3" />}
@@ -410,27 +428,28 @@ function UitgavenView({ maanden, onClose }: { maanden: MaandTotaal[]; onClose: (
     <section className="mt-6" aria-label="Totalen per categorie per jaar">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold">Totalen per categorie</h3>
-        <p className="text-[12px] text-[#8a9179]">2026 t/m maand {String(cmpNrU).padStart(2, '0')}-26 vs 2025 t/m maand {String(cmpNrU).padStart(2, '0')}-25 (zelfde periode; de lopende maand {laatste?.maand} telt niet mee in de vergelijking). Klik een rij om de grafiek hierboven te filteren.</p>
+        <p className="text-[12px] text-[#8a9179]">Geteld vanaf je transactielijst (laatste transactiedatum: {lastDatum}). Kolom 2: 2026 van 1 jan t/m {ld26}. Kolom 3: 2025 van 1 jan t/m {ld25} — zelfde periode, dus een eerlijke Δ%. Kolom 4: 2025 hele jaar (1 jan t/m 31 dec 2025). Klik een rij om de grafiek hierboven te filteren.</p>
       </div>
       <div className="overflow-x-auto rounded-xl border border-[#edf0e7]">
-        <div className="min-w-[680px]">
-          <div className="flex items-center gap-3 border-b border-[#e8ebdf] bg-[#f6f8f1] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#5f6d55]"><span className="w-44 shrink-0">Categorie</span><span className="min-w-24 flex-1">Verdeling</span><span className="w-28 shrink-0 text-right">2026 t/m {String(cmpNrU).padStart(2, '0')}</span><span className="w-28 shrink-0 text-right">2025 t/m {String(cmpNrU).padStart(2, '0')}</span><span className="w-16 shrink-0 text-right">Δ%</span><span className="w-28 shrink-0 text-right">2025 heel jaar</span></div>
-          <div className="flex items-center gap-3 border-b border-[#e8ebdf] bg-[#fbfcf6] px-3 py-2 text-[13px] font-semibold"><span className="w-44 shrink-0">Totaal</span><span className="min-w-24 flex-1" /><span className="w-28 shrink-0 text-right tabular-nums">{euro(tot26tm)}</span><span className="w-28 shrink-0 text-right tabular-nums text-[#77836b]">{euro(tot25tm)}</span><span className={`w-16 shrink-0 text-right ${totYoy !== null && totYoy >= 0 ? 'text-[#8a4a2d]' : 'text-[#526d3d]'}`}>{totYoy === null ? '—' : pctStr(totYoy)}</span><span className="w-28 shrink-0 text-right tabular-nums text-[#77836b]">{euro(tot25)}</span></div>
+        <div className={maandSel ? 'min-w-[1040px]' : 'min-w-[920px]'}>
+          <div className="flex items-center gap-3 border-b border-[#e8ebdf] bg-[#f6f8f1] px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-[#5f6d55]"><span className="w-44 shrink-0">Categorie</span><span className="min-w-24 flex-1">Verdeling</span>{maandSel && <span className="w-24 shrink-0 text-right">{maandSel}</span>}<span className="w-40 shrink-0 text-right">2026: 1 jan – {ld26k}</span><span className="w-40 shrink-0 text-right">2025: 1 jan – {ld25k}</span><span className="w-16 shrink-0 text-right">Δ%</span><span className="w-40 shrink-0 text-right">2025: hele jaar</span></div>
+          <div className="flex items-center gap-3 border-b border-[#e8ebdf] bg-[#fbfcf6] px-3 py-2 text-[13px] font-semibold"><span className="w-44 shrink-0">Totaal</span><span className="min-w-24 flex-1" />{maandSel && <span className="w-24 shrink-0 text-right tabular-nums">{euro(maandSelTot)}</span>}<span className="w-40 shrink-0 text-right tabular-nums">{euro(tot26tm)}</span><span className="w-40 shrink-0 text-right tabular-nums text-[#77836b]">{euro(tot25tm)}</span><span className={`w-16 shrink-0 text-right ${totYoy !== null && totYoy >= 0 ? 'text-[#8a4a2d]' : 'text-[#526d3d]'}`}>{totYoy === null ? '—' : pctStr(totYoy)}</span><span className="w-40 shrink-0 text-right tabular-nums text-[#77836b]">{euro(tot25)}</span></div>
           {catRows.map(r => <button key={r.c} type="button" onClick={() => { setCategorie(r.c === categorie ? null : r.c); setHover(null) }} title={r.c === categorie ? 'Klik om het categorie-filter te verwijderen' : `Filter de grafiek op “${r.c}”`} className={`flex w-full items-center gap-3 border-b border-[#f1f3ea] px-3 py-2 text-left text-[13px] last:border-0 hover:bg-[#f4f0e4] ${r.c === categorie ? 'bg-[#f3ead9] ring-1 ring-inset ring-[#d9c49a]' : ''}`}>
             <span className="w-44 shrink-0 truncate font-medium" title={r.c}>{r.c}</span>
             <span className="min-w-24 flex-1"><span className="block h-2.5 rounded bg-[#eef1e7]"><span className={`block h-2.5 rounded ${r.c === categorie ? 'bg-[#8a5a2d]' : 'bg-[#a9854f]'}`} style={{ width: `${Math.max((Math.max(r.t26tm, r.t25tm) / catMax) * 100, 2)}%` }} /></span></span>
-            <span className="w-28 shrink-0 text-right tabular-nums">{euro(r.t26tm)}</span>
-            <span className="w-28 shrink-0 text-right tabular-nums text-[#77836b]">{euro(r.t25tm)}</span>
+            {maandSel && <span className="w-24 shrink-0 text-right tabular-nums text-[#8a6a3a]">{euro(maandSelData?.uitgaven_per_categorie?.[r.c] ?? 0)}</span>}
+            <span className="w-40 shrink-0 text-right tabular-nums">{euro(r.t26tm)}</span>
+            <span className="w-40 shrink-0 text-right tabular-nums text-[#77836b]">{euro(r.t25tm)}</span>
             <span className={`w-16 shrink-0 text-right font-medium ${r.yoy === null ? 'text-[#a9a294]' : r.yoy >= 0 ? 'text-[#8a4a2d]' : 'text-[#526d3d]'}`}>{r.yoy === null ? 'nieuw' : pctStr(r.yoy)}</span>
-            <span className="w-28 shrink-0 text-right tabular-nums text-[#77836b]">{euro(r.t25)}</span>
+            <span className="w-40 shrink-0 text-right tabular-nums text-[#77836b]">{euro(r.t25)}</span>
           </button>)}
         </div>
       </div>
     </section>
     {categorie && <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1.5 rounded-xl border border-[#e3d5bd] bg-[#faf3e6] px-4 py-3 text-[13px] text-[#6b4a26]"><span><strong>{categorie}</strong> over de getoonde periode ({range}): <strong className="tabular-nums">{euro(shown.reduce((a, m) => a + (m.uitgaven_per_categorie?.[categorie] ?? 0), 0))}</strong></span><span>gemiddeld per maand: <strong className="tabular-nums">{euro(shown.length ? shown.reduce((a, m) => a + (m.uitgaven_per_categorie?.[categorie] ?? 0), 0) / shown.length : 0)}</strong></span><button onClick={() => setCategorie(null)} className="ml-auto min-h-9 rounded-lg border border-[#e0cfa8] bg-white px-3 text-[12px] font-medium hover:bg-[#f3ead9]">← Terug naar alle uitgaven</button></div>}
-    <p className="mt-5 text-[12px] text-[#8a9179]">Klik op een categorie in de totalentabel of in een maand hieronder om de grafiek hierboven alleen daarop te filteren — klik nogmaals (of “← Alle uitgaven”) om terug te gaan.</p>
-    <div className="mt-2">
-      <div className="max-h-96 overflow-y-auto rounded-xl border border-[#edf0e7] pr-2">{maandRij.map((m, idx) => {
+    <p className="mt-5 text-[12px] text-[#8a9179]">Klik op een balk in de grafiek om de categorieën en bedragen van die maand te zien (jaartotalen blijven in de tabel). Klik op een categorie in de tabel of maandlijst om de grafiek én de transactielijst daarop te filteren — klik nogmaals (of “← Alle uitgaven”) om terug te gaan.</p>
+    <div className={`mt-2 grid gap-6 ${categorie ? 'xl:grid-cols-[1.5fr_1fr]' : ''}`}>
+      <div className="max-h-96 overflow-y-auto rounded-xl border border-[#edf0e7] pr-2">{(maandSel ? maandRij.filter(m => m.maand === maandSel) : maandRij).map((m, idx) => {
         const cats = Object.entries(m.uitgaven_per_categorie || {}).sort((a, b) => b[1] - a[1])
         const max = cats.length ? cats[0][1] : 1
         const catVal = categorie ? (m.uitgaven_per_categorie?.[categorie] ?? 0) : null
@@ -438,6 +457,18 @@ function UitgavenView({ maanden, onClose }: { maanden: MaandTotaal[]; onClose: (
           <div className="px-3 pb-3">{cats.length === 0 && <p className="text-[12px] text-[#77836b]">Geen uitgaven in deze maand.</p>}{cats.map(([c, v]) => <button key={c} type="button" onClick={() => setCategorie(c === categorie ? null : c)} title={c === categorie ? 'Klik om het categorie-filter te verwijderen' : `Filter de grafiek op “${c}”`} className={`mb-1.5 flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-[12px] hover:bg-[#f4f0e4] ${c === categorie ? 'bg-[#f3ead9] ring-1 ring-[#d9c49a]' : ''}`}><span className="w-40 shrink-0 truncate text-[#5f6d55]" title={c}>{c}</span><div className="h-2.5 min-w-8 flex-1 rounded bg-[#eef1e7]"><div className={`h-2.5 rounded ${c === categorie ? 'bg-[#8a5a2d]' : 'bg-[#a9854f]'}`} style={{ width: `${Math.max((v / max) * 100, 2)}%` }} /></div><span className="w-24 shrink-0 text-right font-medium tabular-nums">{euro(v)}</span></button>)}</div>
         </details>
       })}</div>
+      {categorie && <aside className="max-h-96 overflow-y-auto rounded-xl border border-[#e3d5bd] bg-[#fbf7ee]" aria-label={`Transacties in categorie ${categorie}`}>
+        <div className="sticky top-0 z-10 border-b border-[#e8dfc8] bg-[#f6efdd] px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[13px] font-semibold text-[#6b4a26]">Transacties — {categorie}{maandSel ? ` · ${maandSel}` : ''}</h3><span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[#8a6a3a]">{catTx.length} stuks · − {euro(catTx.reduce((a, t) => a + Math.abs(t.value), 0))}</span></div>
+          <p className="mt-1 text-[11px] text-[#8a7a5a]">Transacties met categorie “{categorie}”{maandSel ? ` in maand ${maandSel} (${periodeGrenzen(maandSelData?.jaar ?? 0, maandSelData?.maand_nr ?? 1)})` : ''}, nieuwste eerst.</p>
+        </div>
+        {catTx.length === 0 && <p className="px-3 py-4 text-[12px] text-[#77836b]">Geen transacties in deze categorie.</p>}
+        {catTx.map((t, i) => <div key={`${t.datum ?? t.date}-${i}`} className="flex items-center gap-3 border-b border-[#f1ead9] px-3 py-2.5 text-[12px] last:border-0">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#8a6a3a]"><Icon name={t.icon || 'bag'} size={15} /></span>
+          <div className="min-w-0 flex-1"><p className="truncate font-medium text-[#4a3d28]" title={t.name}>{t.name}</p><p className="mt-0.5 text-[11px] text-[#8a7a5a]">{t.date} · {t.account}</p></div>
+          <span className="shrink-0 font-medium tabular-nums text-[#6b4a26]">− {euro(Math.abs(t.value))}</span>
+        </div>)}
+      </aside>}
     </div>
   </section>
 }

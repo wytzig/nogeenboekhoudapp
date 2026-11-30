@@ -31,7 +31,7 @@ npm run preview   # serveer de productie-build op http://localhost:8443
 Bij opstarten laadt de app:
 
 - `/data/transacties.json` — alle transacties uit `jaar-2026/02-verwerkt/transacties-asn-2025-2026.csv`
-- `/data/maandtotalen.json` — inkomsten / uitgaven / saldo + per-categorie per financiële maand (24e t/m 23e)
+- `/data/maandtotalen.json` — inkomsten / uitgaven / saldo + per-categorie per kalendermaand (1e t/m einde maand)
 - `/data/beleggingen.json` — Growth engine: composite boom uit de T212 activity statement (groep = mandje/sector, blad = positie)
 - `/data/bedrijven-documenten.json` — index van bedrijfsdocumenten (jaarrapporten/results)
 - `/data/documenten.json` — bronbestanden uit `01-bronnen/`
