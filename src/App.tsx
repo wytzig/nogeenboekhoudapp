@@ -379,6 +379,10 @@ function UitgavenView({ maanden, transacties, onClose }: { maanden: MaandTotaal[
   const [mPos, setMPos] = useState<{ x: number; y: number } | null>(null)
   const [categorie, setCategorie] = useState<string | null>(null)
   const [maandSel, setMaandSel] = useState<string | null>(null)
+  const [openCat, setOpenCat] = useState(true)
+  const [openMaanden, setOpenMaanden] = useState(true)
+  const [alleDicht, setAlleDicht] = useState(false)
+  const [maandKey, setMaandKey] = useState(0)
   const shown = maanden.slice(-RANGES[range])
   const laatste = maanden[maanden.length - 1]
   // waarden per maand: het maandtotaal, of alleen de geselecteerde categorie als er gefilterd is
@@ -456,10 +460,10 @@ function UitgavenView({ maanden, transacties, onClose }: { maanden: MaandTotaal[
     <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[12px] text-[#73806a]"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#c9a06b]" />{categorie ? `uitgaven per maand — ${categorie}` : 'uitgaven per maand'}</span><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#8a5a2d]" />huidige maand ({laatste?.maand})</span><span className="inline-flex items-center gap-1.5"><span className="h-[2.5px] w-5 rounded bg-[#6b4a26]" />trend: 3-maands gemiddelde</span></div>
     <section className="mt-6" aria-label="Totalen per categorie per jaar">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-semibold">Totalen per categorie</h3>
+        <button type="button" onClick={() => setOpenCat(o => !o)} aria-expanded={openCat} className="flex min-h-11 items-center gap-2 text-left"><Icon name={openCat ? 'down' : 'right'} size={14} /><h3 className="font-semibold">Totalen per categorie</h3>{!openCat && <span className="text-[12px] font-normal text-[#8a9179]">ingeklapt · 2026 t/m {ld26k}: {euro(tot26tm)}</span>}</button>
         <p className="text-[12px] text-[#8a9179]">Geteld vanaf je transactielijst (laatste transactiedatum: {lastDatum}). Kolom 2: 2026 van 1 jan t/m {ld26}. Kolom 3: 2025 van 1 jan t/m {ld25} — zelfde periode, dus een eerlijke Δ%. Kolom 4: 2025 hele jaar (1 jan t/m 31 dec 2025). Klik een rij om de grafiek hierboven te filteren.</p>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-[#edf0e7]">
+      {openCat && <div className="overflow-x-auto rounded-xl border border-[#edf0e7]">
         <div className={maandSel ? 'min-w-[1040px]' : 'min-w-[920px]'}>
           <div className="flex items-center gap-3 border-b border-[#e8ebdf] bg-[#f6f8f1] px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-[#5f6d55]"><span className="w-44 shrink-0">Categorie</span><span className="min-w-24 flex-1">Verdeling</span>{maandSel && <span className="w-24 shrink-0 text-right">{maandSel}</span>}<span className="w-40 shrink-0 text-right">2026: 1 jan – {ld26k}</span><span className="w-40 shrink-0 text-right">2025: 1 jan – {ld25k}</span><span className="w-16 shrink-0 text-right">Δ%</span><span className="w-40 shrink-0 text-right">2025: hele jaar</span></div>
           <div className="flex items-center gap-3 border-b border-[#e8ebdf] bg-[#fbfcf6] px-3 py-2 text-[13px] font-semibold"><span className="w-44 shrink-0">Totaal</span><span className="min-w-24 flex-1" />{maandSel && <span className="w-24 shrink-0 text-right tabular-nums">{euro(maandSelTot)}</span>}<span className="w-40 shrink-0 text-right tabular-nums">{euro(tot26tm)}</span><span className="w-40 shrink-0 text-right tabular-nums text-[#77836b]">{euro(tot25tm)}</span><span className={`w-16 shrink-0 text-right ${totYoy !== null && totYoy >= 0 ? 'text-[#8a4a2d]' : 'text-[#526d3d]'}`}>{totYoy === null ? '—' : pctStr(totYoy)}</span><span className="w-40 shrink-0 text-right tabular-nums text-[#77836b]">{euro(tot25)}</span></div>
@@ -473,19 +477,25 @@ function UitgavenView({ maanden, transacties, onClose }: { maanden: MaandTotaal[
             <span className="w-40 shrink-0 text-right tabular-nums text-[#77836b]">{euro(r.t25)}</span>
           </button>)}
         </div>
-      </div>
+      </div>}
     </section>
     {categorie && <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1.5 rounded-xl border border-[#e3d5bd] bg-[#faf3e6] px-4 py-3 text-[13px] text-[#6b4a26]"><span><strong>{categorie}</strong> over de getoonde periode ({range}): <strong className="tabular-nums">{euro(shown.reduce((a, m) => a + (m.uitgaven_per_categorie?.[categorie] ?? 0), 0))}</strong></span><span>gemiddeld per maand: <strong className="tabular-nums">{euro(shown.length ? shown.reduce((a, m) => a + (m.uitgaven_per_categorie?.[categorie] ?? 0), 0) / shown.length : 0)}</strong></span><button onClick={() => setCategorie(null)} className="ml-auto min-h-9 rounded-lg border border-[#e0cfa8] bg-white px-3 text-[12px] font-medium hover:bg-[#f3ead9]">← Terug naar alle uitgaven</button></div>}
     <p className="mt-5 text-[12px] text-[#8a9179]">Klik op een balk in de grafiek om de categorieën en bedragen van die maand te zien (jaartotalen blijven in de tabel). Klik op een categorie in de tabel of maandlijst om de grafiek én de transactielijst daarop te filteren — klik nogmaals (of “← Alle uitgaven”) om terug te gaan.</p>
     <div className={`mt-2 grid gap-6 ${categorie ? 'xl:grid-cols-[1.5fr_1fr]' : ''}`}>
-      <div className="max-h-96 overflow-y-auto rounded-xl border border-[#edf0e7] pr-2">{(maandSel ? maandRij.filter(m => m.maand === maandSel) : maandRij).map((m, idx) => {
+      <div>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setOpenMaanden(o => !o)} aria-expanded={openMaanden} className="flex min-h-11 items-center gap-2 text-left"><Icon name={openMaanden ? 'down' : 'right'} size={14} /><span className="font-semibold">Per maand</span><span className="text-[12px] text-[#8a9179]">kalendermaand: 1e t/m laatste dag — klik een maand open voor de categorieën</span></button>
+        {openMaanden && <button type="button" onClick={() => { setAlleDicht(v => !v); setMaandKey(k => k + 1) }} className="ml-auto min-h-9 rounded-lg border border-[#ccd6bd] bg-white px-3 text-[12px] font-medium hover:bg-[#eef2e6]">{alleDicht ? 'Maanden uitklappen' : 'Alle maanden inklappen'}</button>}
+      </div>
+      {openMaanden && <div className="max-h-96 overflow-y-auto rounded-xl border border-[#edf0e7] pr-2">{(maandSel ? maandRij.filter(m => m.maand === maandSel) : maandRij).map((m, idx) => {
         const cats = Object.entries(m.uitgaven_per_categorie || {}).sort((a, b) => b[1] - a[1])
         const max = cats.length ? cats[0][1] : 1
         const catVal = categorie ? (m.uitgaven_per_categorie?.[categorie] ?? 0) : null
-        return <details key={m.maand} ref={idx === 0 ? (el) => { if (el) el.open = true } : undefined} className="border-b border-[#edf0e7] last:border-0"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-[13px] [&::-webkit-details-marker]:hidden"><span className="font-medium">maand {MAAND_KORT[m.maand_nr - 1]} {m.jaar} · {periodeGrenzen(m.jaar, m.maand_nr)}</span><span className="flex items-center gap-2"><span className="font-medium tabular-nums">{categorie ? `${euro(catVal ?? 0)} van ${euro(m.uitgaven)}` : euro(m.uitgaven)}</span><Icon name="down" size={14} /></span></summary>
+        return <details key={`${m.maand}-${maandKey}`} ref={(el) => { if (el) el.open = idx === 0 && !alleDicht }} className="border-b border-[#edf0e7] last:border-0"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-[13px] [&::-webkit-details-marker]:hidden"><span className="font-medium">maand {MAAND_KORT[m.maand_nr - 1]} {m.jaar} · {periodeGrenzen(m.jaar, m.maand_nr)}</span><span className="flex items-center gap-2"><span className="font-medium tabular-nums">{categorie ? `${euro(catVal ?? 0)} van ${euro(m.uitgaven)}` : euro(m.uitgaven)}</span><Icon name="down" size={14} /></span></summary>
           <div className="px-3 pb-3">{cats.length === 0 && <p className="text-[12px] text-[#77836b]">Geen uitgaven in deze maand.</p>}{cats.map(([c, v]) => <button key={c} type="button" onClick={() => setCategorie(c === categorie ? null : c)} title={c === categorie ? 'Klik om het categorie-filter te verwijderen' : `Filter de grafiek op “${c}”`} className={`mb-1.5 flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-[12px] hover:bg-[#f4f0e4] ${c === categorie ? 'bg-[#f3ead9] ring-1 ring-[#d9c49a]' : ''}`}><span className="w-40 shrink-0 truncate text-[#5f6d55]" title={c}>{c}</span><div className="h-2.5 min-w-8 flex-1 rounded bg-[#eef1e7]"><div className={`h-2.5 rounded ${c === categorie ? 'bg-[#8a5a2d]' : 'bg-[#a9854f]'}`} style={{ width: `${Math.max((v / max) * 100, 2)}%` }} /></div><span className="w-24 shrink-0 text-right font-medium tabular-nums">{euro(v)}</span></button>)}</div>
         </details>
-      })}</div>
+      })}</div>}
+      </div>
       {categorie && <aside className="max-h-96 overflow-y-auto rounded-xl border border-[#e3d5bd] bg-[#fbf7ee]" aria-label={`Transacties in categorie ${categorie}`}>
         <div className="sticky top-0 z-10 border-b border-[#e8dfc8] bg-[#f6efdd] px-3 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[13px] font-semibold text-[#6b4a26]">Transacties — {categorie}{maandSel ? ` · ${maandSel}` : ''}</h3><span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[#8a6a3a]">{catTx.length} stuks · − {euro(catTx.reduce((a, t) => a + Math.abs(t.value), 0))}</span></div>
