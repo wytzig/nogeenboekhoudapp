@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type MouseEvent as UiMouseEvent } from 're
 import { Icon } from './lib/icons'
 import { HoverTip, tooltipSub, tooltipValue } from './lib/tooltip'
 import BeleggingenPage from './pages/BeleggingenPage'
-import CashEdelmetalenPage, { CASH_EDELMETALEN_LS_KEY } from './pages/CashEdelmetalenPage'
+import CashEdelmetalenPage from './pages/CashEdelmetalenPage'
+import { CASH_EDELMETALEN_LS_KEY, useCashEdelmetalenTotaal } from './lib/edelmetalen'
 import { useInstellingen, InstellingenPage } from './instellingen/Instellingen'
 
 const euro = (n: number) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
@@ -146,17 +147,22 @@ function App() {
   const [transactions, setTransactions] = useState<Transactie[]>([])
   const [maandtotalen, setMaandtotalen] = useState<MaandTotaal[]>([])
   const [documenten, setDocumenten] = useState<DocumentItem[]>([])
+  const [beleggingenTotaal, setBeleggingenTotaal] = useState<number | null>(null)
   const [mobile, setMobile] = useState(false)
   const [selectedPot, setSelectedPot] = useState<string | null>(null)
   const [checked, setChecked] = useState([true, true, false, false])
   const [expanded, setExpanded] = useState<null | 'inkomen' | 'uitgaven'>(null)
   const cbs = useCbsInflatie()
+  const cashEdelmetalenTotaal = useCashEdelmetalenTotaal()
+  // potjes die live gevuld worden: Growth engine = T212-posities, Cash & edelmetalen = metaal×oz + cash
+  const potWaardes: Record<string, number | null> = { 'Growth engine': beleggingenTotaal, 'Cash & edelmetalen': cashEdelmetalenTotaal }
   const now = new Date()
   const year = now.getFullYear()
   useEffect(() => {
     fetch('/data/transacties.json').then(r => r.json()).then(d => setTransactions(d.transacties || [])).catch(() => setTransactions([]))
     fetch('/data/maandtotalen.json').then(r => r.json()).then(d => setMaandtotalen(d.maanden || [])).catch(() => setMaandtotalen([]))
     fetch('/data/documenten.json').then(r => r.json()).then(d => setDocumenten(d.documenten || [])).catch(() => setDocumenten([]))
+    fetch('/data/beleggingen.json').then(r => r.json()).then(d => setBeleggingenTotaal(typeof d.totaalPositiesEur === 'number' ? d.totaalPositiesEur : null)).catch(() => setBeleggingenTotaal(null))
   }, [])
   const laatsteMaand = maandtotalen.length > 0 ? maandtotalen[maandtotalen.length - 1] : null
   const vorigeMaand = maandtotalen.length > 1 ? maandtotalen[maandtotalen.length - 2] : null
@@ -190,8 +196,9 @@ function App() {
       <button onClick={() => navigate('Instellingen')} className="mt-2 flex min-h-11 items-center gap-3 px-3 text-sm text-[#657064]"><Icon name="settings" />Instellingen</button>
       <div className="mt-4 flex items-center gap-3 border-t border-[#e3e7de] px-2 pt-5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e9e2d4] text-sm font-semibold">LW</span><div className="text-sm font-medium">Jouw administratie<p className="text-[12px] font-normal text-[#6b7468]">Persoonlijke werkruimte</p></div></div></div>
     </aside>
-    <header className="flex h-[82px] items-center justify-between gap-4 border-b border-[#e5e8e0] bg-[#fcfdf9] px-5 md:px-10"><div className="flex items-center gap-3"><button onClick={() => setMobile(true)} aria-label="Menu openen" className="h-11 w-11 lg:hidden">☰</button><span className="text-sm text-[#768071]">Werkruimte <span className="mx-3 text-[#a4ab9f]">/</span><span className="font-medium text-[#354737]">{page}</span></span></div><div className="flex items-center gap-4"><span className="hidden items-center gap-2 rounded-full border border-[#e1e6da] px-3 py-1.5 text-[12px] text-[#59704d] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#7d9566]" />Lokaal · data uit datalaag</span><button onClick={() => setNotice('Je bent helemaal bij. Er zijn geen nieuwe meldingen.')} aria-label="Meldingen" className="flex h-11 w-11 items-center justify-center text-[#687461]"><Icon name="bell" /></button></div></header>
-    <main className="mx-auto max-w-[1510px] px-5 py-8 md:px-10">
+    {/* header-balk verwijderd (clean page); alleen op mobiel een zwevende menuknop */}
+    <button onClick={() => setMobile(true)} aria-label="Menu openen" className="fixed left-4 top-4 z-40 flex h-11 w-11 items-center justify-center rounded-lg border border-[#e3e7de] bg-[#fbfcf8] shadow-sm lg:hidden">☰</button>
+    <main className="mx-auto max-w-[1510px] px-5 pb-8 pt-16 md:px-10 lg:pt-8">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-5"><div><div className="mb-2 flex items-center gap-2 text-sm text-[#74806e]"><span className="h-1 w-1 rounded-full bg-[#788d65]" />{now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div><h1 className="font-serif text-[36px] leading-tight tracking-[-1px]">{page === 'Dashboard' ? 'Alles in balans.' : page}</h1><p className="mt-2 text-sm text-[#707b6c]">{page === 'Dashboard' ? 'Transacties en saldi zijn echt; potjes en posities volgen nog.' : 'Overzicht, inzicht en controle over jouw financiële toekomst.'}</p></div></div>
       {notice && <div role="status" className="mb-5 flex items-center justify-between gap-4 rounded-lg border border-[#cedcc3] bg-[#edf3e6] px-4 text-sm">{notice}<button aria-label="Melding sluiten" onClick={() => setNotice('')} className="flex h-11 w-11 shrink-0 items-center justify-center"><Icon name="close" size={17} /></button></div>}
       {page === 'Dashboard' ? <>
@@ -203,8 +210,9 @@ function App() {
         {expanded === 'inkomen' && <InkomenView maanden={maandtotalen} transacties={transactions} cbs={cbs} onClose={() => setExpanded(null)} />}
         {expanded === 'uitgaven' && <UitgavenView maanden={maandtotalen} transacties={transactions} onClose={() => setExpanded(null)} />}
         <section className={`${panel} mb-6 p-6`}><div className="flex items-center justify-between"><h2 className="font-semibold">Jouw vermogensverdeling</h2><button className="flex h-9 w-9 items-center justify-center" aria-label="Alle potjes bekijken" onClick={() => navigate('Potjes')}><Icon name="arrow" size={18} /></button></div>
-            <div className={`${ntbBox} my-5`}><strong className="text-[#3c5240]">Nog te implementeren.</strong> Potjes-waardes laden we uit jaaroverzichten (T212, ASN, ABN, ABP) + marktdata (BTC, edelmetalen, koersen). Tot die koppeling tonen we hier geen fictieve bedragen.</div>
-            <div className="space-y-2.5">{pots.map(p => <div key={p.name} className="flex items-center gap-2 text-[12px]"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} /><span className="flex-1 text-[#687460]">{p.name}</span><span className="font-medium text-[#8a947f]">n.t.b.</span><span className="w-12 text-right text-[#76816e]">doel {p.target}%</span></div>)}</div></section>
+            <div className={`${ntbBox} my-5`}><strong className="text-[#3c5240]">Gedeeltelijk live.</strong> Growth engine (T212-posities) en Cash &amp; edelmetalen (metaalprijs × oz + cash, via de koersen) vullen automatisch. De overige potjes volgen zodra de jaaroverzichten (ASN/ABN/ABP) geladen zijn — tot dan tonen we geen fictieve bedragen.</div>
+            <div className="space-y-2.5">{pots.map(p => { const w = potWaardes[p.name] ?? null; return <div key={p.name} className="flex items-center gap-2 text-[12px]"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} /><span className="flex-1 text-[#687460]">{p.name}</span><span className={`font-medium tabular-nums ${w !== null ? 'text-[#2f4d40]' : 'text-[#8a947f]'}`}>{w !== null ? euro(w) : 'n.t.b.'}</span><span className="w-12 text-right text-[#76816e]">doel {p.target}%</span></div> })}</div>
+            <div className="mt-3 flex items-center gap-2 border-t border-[#e8ebdf] pt-2.5 text-[12px] font-semibold"><span className="flex-1 text-[#3c5240]">Totaal{pots.every(p => (potWaardes[p.name] ?? null) !== null) ? '' : ' (geladen potjes)'}</span><span className="tabular-nums text-[#2f4d40]">{euro(pots.reduce((a, p) => a + (potWaardes[p.name] ?? 0), 0))}</span><span className="w-12" /></div></section>
         <div className="mb-6 grid gap-6 xl:grid-cols-[1.65fr_1fr]"><section className={`${panel} p-6`}><div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Jouw potjes</h2><button onClick={() => navigate('Potjes')} className="flex min-h-11 items-center gap-2 text-sm text-[#657852]">Alle potjes <Icon name="arrow" size={16} /></button></div><div className="grid gap-x-7 gap-y-4 sm:grid-cols-2">{pots.slice(0, 4).map(p => <button key={p.name} onClick={() => { navigate('Potjes'); setSelectedPot(p.name) }} className="text-left"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eff2e9]" style={{ color: p.color }}><Icon name={p.icon} /></span><div className="flex-1"><p className="text-sm font-medium">{p.name}</p><p className="mt-0.5 text-[12px] text-[#7a8471]">doel {p.target}% · waarde n.t.b.</p></div></div></button>)}</div></section>
         <section className="rounded-2xl border border-[#dfe5d3] bg-[#edf1e4] p-6"><div className="mb-4 flex items-center gap-2 font-semibold"><Icon name="shield" size={19} />Op koers</div><p className="font-serif text-2xl leading-snug">Rust in je hoofd.<br />Grip op je toekomst.</p><p className="mt-3 text-sm leading-relaxed text-[#66745b]">Je spelregels (growth engine ≤ 5%, kwartaal-herbalancering) checken we automatisch zodra de potjes geladen zijn.</p><button onClick={() => navigate('Instellingen')} className="mt-4 flex min-h-11 items-center gap-2 text-sm font-medium text-[#4d643d]">Bekijk je spelregels <Icon name="arrow" size={16} /></button></section></div>
       </> : page === 'Cash & edelmetalen' ? <CashEdelmetalenPage /> :
@@ -218,7 +226,7 @@ function App() {
       page === 'Documenten' ? <section className={`${panel} p-6`}><Search value={search} setValue={setSearch} placeholder="Zoek in bronbestanden…" />{documenten.length === 0 && <p className="py-8 text-sm text-[#6d7961]">Nog geen bronbestanden gevonden — run <code>tools/exporteer_data_naar_app.py</code>.</p>}{documenten.filter(d => `${d.name} ${d.source} ${d.type}`.toLowerCase().includes(search.toLowerCase())).map(d => <div key={d.path} className="flex flex-wrap items-center gap-4 border-b border-[#edf0e7] py-5"><span className="rounded-lg bg-[#eff2e9] p-3"><Icon name="file" /></span><div className="flex-1"><h3 className="text-sm font-medium">{d.name}</h3><p className="mt-1 text-sm text-[#77836c]">{d.path} · {(d.size / 1024).toFixed(0)} kB</p></div><span className="text-[12px] text-[#75816c]">01-bronnen</span></div>)}</section> :
       page === 'Instellingen' ? <InstellingenPage ins={ins} year={year} onExport={exportData} /> :
       <section className={`${panel} max-w-3xl p-6`}><h2 className="font-serif text-2xl">Jouw spelregels</h2><p className="mb-6 mt-3 text-sm text-[#748069]">Uit je manifest — worden automatisch gecheckt zodra potjes geladen zijn.</p>{['Growth engine maximaal 5% van totaal vermogen', 'Herbalanceren per kwartaal', 'Winsten afromen naar de defensieve basis', 'Ethische screening bij nieuwe posities'].map(t => <div key={t} className="flex min-h-16 items-center gap-3 border-t border-[#e6eade] text-sm"><span className="text-[#64844d]"><Icon name="check" size={18} /></span>{t}</div>)}<div className="mt-6 rounded-xl bg-[#f0f3e9] p-5"><h3 className="font-medium">Over deze app</h3><p className="mt-2 text-sm leading-relaxed text-[#6c795f]">Transacties, maandtotalen en documenten zijn echt (uit de lokale datalaag in <code>public/data/</code>). Potjes, beleggingen en pensioenwaarden zijn n.t.b. — zie het functioneel design. Wijzigingen in de sessie worden niet opgeslagen.</p><button onClick={exportData} className="mt-4 flex min-h-11 items-center gap-2 rounded-lg border border-[#cbd5bf] bg-white px-4 text-sm"><Icon name="download" size={17} />Exporteer data als JSON</button></div></section>}
-      <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#e3e8da] pt-5 text-[12px] text-[#7b8572]"><span>wytzig's boekhouding <span className="mx-2">·</span> Bewust beheren. Vrijer leven.</span><span>Local-first · transacties/documenten echt · potjes & beleggingen n.t.b.</span></footer>
+      <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#e3e8da] pt-5 text-[12px] text-[#7b8572]"><span>wytzig's boekhouding <span className="mx-2">·</span> Bewust beheren. Vrijer leven.</span><span>Local-first · transacties/documenten echt · growth engine & cash/edelmetalen live · overige potjes n.t.b.</span></footer>
     </main>
   </div>
 }

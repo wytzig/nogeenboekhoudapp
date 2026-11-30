@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type MouseEvent as UiMouseEvent } from 'react'
 import { Icon } from '../lib/icons'
 import { HoverTip, tooltipSub, tooltipValue } from '../lib/tooltip'
-import { fetchMarktSerie, kanHandmatigVerversen, type KoersData, type MarktSerie } from '../lib/marktdata'
+import { fetchMarktSerie, kanHandmatigVerversen, type KoersData } from '../lib/marktdata'
+import { CASH_EDELMETALEN_LS_KEY, EDELMETALEN_SERIES, type Posities } from '../lib/edelmetalen'
 
 const euro = (n: number) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
 const pctStr = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1).replace('.', ',')}%`
@@ -10,18 +11,9 @@ const niceTop = (vmax: number) => { const raw = Math.max(vmax, 1) * 1.15; const 
 const parseNr = (s: string) => { const n = parseFloat(s.replace(',', '.')); return isNaN(n) ? 0 : n }
 const fmtDatumKort = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(2, 4)}`
 
-export const CASH_EDELMETALEN_LS_KEY = 'opus-cash-edelmetalen-v1'
-
-type Posities = { goud_oz: number; zilver_oz: number; cash_eur: number; savedAt?: number }
 type BronData = { bron?: string; gegenereerd?: string; cash_eur: number | null; zilver_oz: number | null; goud_oz: number | null; notities?: string[] }
 type SerieState = KoersData | { error: string }
 type DagRow = { datum: string; goudUsd: number; zilverUsd: number; fx: number; goud: number; zilver: number; cash: number; totaal: number }
-
-const SERIES: MarktSerie[] = [
-  { id: 'gold', naam: 'Goud (XAU/USD)', yahoo: ['GC=F'], stooq: ['xauusd'], valuta: 'USD', eenheid: 'per oz' },
-  { id: 'zilver', naam: 'Zilver (XAG/USD)', yahoo: ['SI=F'], stooq: ['xagusd'], valuta: 'USD', eenheid: 'per oz' },
-  { id: 'eurusd', naam: 'EUR/USD', yahoo: ['EURUSD=X'], stooq: ['eurusd'], valuta: 'USD', eenheid: 'per EUR', frankfurter: { base: 'EUR', symbol: 'USD', from: '2020-01-01' } },
-]
 const RANGES: Record<string, number> = { '1M': 30, '3M': 91, '6M': 182, '1J': 365, '5J': 1827, 'Alles': 999999 }
 const KLEUR = { goud: '#c9973b', zilver: '#9aa39b', fx: '#5f7f4a', cash: '#7d9566', totaal: '#2f4d40' }
 const panel = 'opus-panel rounded-2xl border border-[#e5e8e1] bg-white'
@@ -149,7 +141,7 @@ export default function CashEdelmetalenPage() {
   const [err, setErr] = useState('')
   const [range, setRange] = useState('1J')
   const [valWeergave, setValWeergave] = useState<'EUR' | 'USD'>('EUR')
-  const [open, setOpen] = useState<Record<string, boolean>>({ goud: true, zilver: true, eurusd: false, waarde: true })
+  const [open, setOpen] = useState<Record<string, boolean>>({ goud: true, zilver: true, eurusd: true, waarde: true }) // alles standaard UITGEklapt
 
   useEffect(() => {
     let ov: Posities | null = null
@@ -191,7 +183,7 @@ export default function CashEdelmetalenPage() {
       if (!check.ok) { setErr(`Te veel requests: verversen mag maximaal 1× per 60 seconden. Volgende poging over ${check.wachtSec} s.`); return }
     }
     setBusy(true); setErr('')
-    for (const s of SERIES) {
+    for (const s of EDELMETALEN_SERIES) {
       try {
         const k = await fetchMarktSerie(s, force)
         setSeries(prev => ({ ...prev, [s.id]: k }))
